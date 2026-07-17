@@ -1,0 +1,486 @@
+"""Pipeline and tool decorator.
+
+This module provides a simple registry for "tools" (callable functions)
+and a `pipe_func` decorator (alias: `tool`) that registers decorated functions into the
+module-level registry. The Pipeline class loads the registry at
+initialization and exposes registered tools via `get_tools()`.
+"""
+
+import inspect
+
+from typing import Any, Callable, Dict, List, Optional, TypeVar, get_type_hints
+
+from pydantic import BaseModel
+
+from .stream import Stream, is_stream_annotation, stream_element_type
+
+_TOOL_REGISTRY: Dict[str, Dict[str, Any]] = {}
+
+# Type variable representing the original function type so we can return it exactly
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def _extract_signature(
+    func: Callable[..., Any], tool_name: str
+) -> tuple[List[Dict[str, Any]], Any]:
+    """Validate a tool function's signature and return (params, return_type).
+
+    A function may take a data parameter and, optionally, a second "options"
+    parameter. The data parameter must be annotated with a pydantic BaseModel
+    subclass or a ``Stream[...]`` (a stream of models); the options parameter,
+    when present, must be a plain BaseModel and declare a default value
+    (options are never required and never a stream). A function with no
+    parameters is allowed and acts as a data source/generator when used as the
+    first segment of a pipe.
+
+    Raises:
+        ValueError: if the signature has more than two parameters, a
+            parameter is missing an annotation, the data annotation is not a
+            BaseModel or Stream, the options annotation is not a BaseModel,
+            or the options parameter has no default.
+    """
+    try:
+        hints = get_type_hints(func)
+    except Exception:
+        hints = getattr(func, "__annotations__", {}) or {}
+
+    sig = inspect.signature(func)
+    params = []
+
+    if len(sig.parameters) > 2:
+        raise ValueError("Function must have at most two parameters (data, options)")
+
+    for index, (param_name, parameter) in enumerate(sig.parameters.items()):
+        if parameter.annotation is inspect._empty:
+            raise ValueError(
+                f"Tool '{tool_name}' parameter '{param_name}' must have a type annotation"
+            )
+
+        ann = hints.get(param_name, None)
+        is_stream = index == 0 and is_stream_annotation(ann)
+        is_model = isinstance(ann, type) and issubclass(ann, BaseModel)
+        if not (is_stream or is_model):
+            raise ValueError(
+                f"Tool '{tool_name}' parameter '{param_name}' must be annotated with a "
+                f"pydantic BaseModel subclass or a Stream[...] of one"
+            )
+        if index == 1 and parameter.default is inspect._empty:
+            raise ValueError(
+                f"Tool '{tool_name}' options parameter '{param_name}' must have a default (options are not required)"
+            )
+        default = None if parameter.default is inspect._empty else parameter.default
+        params.append(
+            {
+                "name": param_name,
+                "kind": parameter.kind.name,
+                "default": default,
+                "annotation": ann,
+                "is_stream": is_stream,
+                "element_type": stream_element_type(ann) if is_stream else None,
+            }
+        )
+
+    # capture return annotation if present
+    return params, hints.get("return", None)
+
+
+def register_tool(
+    func: F, name: Optional[str] = None, description: Optional[str] = None
+) -> F:
+    """Register a callable as a tool.
+
+    Args:
+        func (callable): function to register
+        name (str|None): explicit name to register under (defaults to func.__name__)
+        description (str|None): optional description metadata
+
+    Returns:
+        The original function (so decorator usage works).
+
+    Raises:
+        ValueError: if a tool with the same name is already registered, or if
+            the function's parameter is not annotated with a pydantic model.
+    """
+    if name is None:
+        name = getattr(func, "__name__", None)
+    if not name:
+        raise ValueError("Tool must have a name")
+    if name in _TOOL_REGISTRY:
+        raise ValueError(f"Tool with name '{name}' already registered")
+
+    params, return_type = _extract_signature(func, name)
+
+    _TOOL_REGISTRY[name] = {
+        "func": func,
+        "description": description,
+        "params": params,
+        "return_type": return_type,
+    }
+    return func
+
+
+def pipe_func(_func=None, *, name=None, description=None):
+    """Decorator to register a function as a pipeline function.
+
+    Can be used as either:
+        @pipe_func
+        def f(...):
+            ...
+
+    or with arguments:
+        @pipe_func(name="explicit", description="...")
+        def f(...):
+            ...
+    """
+    if _func is None:
+        # decorator called with arguments
+        def _inner(f):
+            return register_tool(f, name=name, description=description)
+
+        return _inner
+    else:
+        # decorator used without args
+        return register_tool(_func, name=name, description=description)
+
+
+def _resolved_hints(func: Callable[..., Any]) -> Dict[str, Any]:
+    try:
+        return get_type_hints(func)
+    except Exception:
+        return getattr(func, "__annotations__", {}) or {}
+
+
+def _make_stream_decorator(assert_shape: Callable[[Callable[..., Any]], None]):
+    """Build a registering decorator that first asserts a stream-stage shape.
+
+    Registration and execution are driven purely by annotations, so these
+    decorators add no behavior beyond a clear, eager error when a function is
+    tagged as a stream stage but doesn't have the matching signature.
+    """
+
+    def decorator(_func=None, *, name=None, description=None):
+        def _inner(f):
+            assert_shape(f)
+            return register_tool(f, name=name, description=description)
+
+        return _inner if _func is None else _inner(_func)
+
+    return decorator
+
+
+def _assert_returns_stream(func: Callable[..., Any]) -> None:
+    if not is_stream_annotation(_resolved_hints(func).get("return")):
+        raise ValueError(
+            f"@stream_source '{getattr(func, '__name__', func)}' must return a Stream[...]"
+        )
+
+
+def _assert_takes_stream(func: Callable[..., Any]) -> None:
+    params = list(inspect.signature(func).parameters)
+    hints = _resolved_hints(func)
+    if not params or not is_stream_annotation(hints.get(params[0])):
+        raise ValueError(
+            f"@stream_op '{getattr(func, '__name__', func)}' must take a Stream[...] as its first parameter"
+        )
+
+
+# Register a source stage that emits a stream, e.g. `getusers() -> Stream[User]`.
+stream_source = _make_stream_decorator(_assert_returns_stream)
+
+# Register a stream operator, e.g. `paginate(data: Stream[T], ...) -> Stream[T]`.
+stream_op = _make_stream_decorator(_assert_takes_stream)
+
+
+def _parse_value(text: str) -> Any:
+    """Parse a single unquoted literal value from a pipe expression."""
+    text = text.strip()
+    lowered = text.lower()
+    if lowered == "true":
+        return True
+    if lowered == "false":
+        return False
+    if lowered in ("none", "null"):
+        return None
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
+        return text[1:-1]
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+def _parse_object_literal(text: str) -> Dict[str, Any]:
+    """Parse a `{key:value, key2:value2}` literal into a dict.
+
+    Keys and values are unquoted bare tokens (e.g. `{a:1, b:2}`); values are
+    coerced to int/float/bool/None where possible, otherwise left as strings.
+    """
+    text = text.strip()
+    if not (text.startswith("{") and text.endswith("}")):
+        raise ValueError(
+            f"Expected an object literal like '{{a:1, b:2}}', got: {text!r}"
+        )
+    inner = text[1:-1].strip()
+    if not inner:
+        return {}
+
+    result: Dict[str, Any] = {}
+    for part in inner.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if ":" not in part:
+            raise ValueError(f"Expected 'key:value' pair, got: {part!r}")
+        key, _, value = part.partition(":")
+        result[key.strip()] = _parse_value(value)
+    return result
+
+
+def _parse_call_segment(segment: str) -> tuple[str, Optional[Dict[str, Any]]]:
+    """Parse a `name` or `name {opt:val}` pipe segment into (name, options)."""
+    segment = segment.strip()
+    brace_idx = segment.find("{")
+    if brace_idx == -1:
+        return segment, None
+    name = segment[:brace_idx].strip()
+    options = _parse_object_literal(segment[brace_idx:])
+    return name, options
+
+
+_JSON_SCALAR_TYPES = {
+    str: "string",
+    int: "integer",
+    float: "number",
+    bool: "boolean",
+}
+
+
+def _json_schema_for_type(annotation: Any) -> Dict[str, Any]:
+    """Return a JSON Schema fragment describing a parameter or return type.
+
+    Pydantic models are expanded via ``model_json_schema()``; common scalar
+    types map to their JSON Schema equivalents. Anything else (including a
+    missing annotation) becomes an unconstrained schema (``{}``).
+    """
+    if is_stream_annotation(annotation):
+        element = stream_element_type(annotation)
+        return {
+            "type": "array",
+            "items": _json_schema_for_type(element) if element else {},
+        }
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return annotation.model_json_schema()
+    if annotation is None or annotation is type(None):
+        return {"type": "null"}
+    if annotation in _JSON_SCALAR_TYPES:
+        return {"type": _JSON_SCALAR_TYPES[annotation]}
+    return {}
+
+
+class Pipeline:
+    """Simple pipeline that loads functions registered with @pipe_func.
+
+    Attributes:
+        _pipe_funcs (dict): mapping name -> callable
+        _pipe_func_params (dict): mapping name -> param metadata (from `_extract_signature`)
+        _descriptions (dict): mapping name -> description (or None)
+        _return_types (dict): mapping name -> return annotation (or None)
+    """
+
+    def __init__(self, load_registry=True):
+        self.functions = []
+        self._pipe_funcs = {}
+        self._pipe_func_params = {}
+        self._descriptions = {}
+        self._return_types = {}
+
+        if load_registry:
+            for name, meta in _TOOL_REGISTRY.items():
+                self._pipe_funcs[name] = meta["func"]
+                self._pipe_func_params[name] = meta["params"]
+                self._descriptions[name] = meta["description"]
+                self._return_types[name] = meta["return_type"]
+            self.functions = list(self._pipe_funcs.values())
+
+    def register_function(self, func, name=None, description=None):
+        """Register a function directly on this Pipeline instance.
+
+        This keeps compatibility with the previous simple API while also
+        allowing tools to be registered under a name.
+        """
+        if name is None:
+            name = getattr(func, "__name__", None)
+        if not name:
+            raise ValueError("Function must have a name")
+        if name in self._pipe_funcs:
+            raise ValueError(f"Tool with name '{name}' already registered on pipeline")
+        params, return_type = _extract_signature(func, name)
+        self._pipe_funcs[name] = func
+        self._pipe_func_params[name] = params
+        self._descriptions[name] = description
+        self._return_types[name] = return_type
+        self.functions.append(func)
+
+    def get_pipe_funcs(self):
+        """Return a mapping of registered tool names to callables."""
+        return dict(self._pipe_funcs)
+
+    def list_functions(self):
+        """Return a list of registered functions as name/description pairs.
+
+        Returns:
+            list[dict]: one ``{"name": str, "description": str | None}`` entry
+            per registered function, in registration order.
+        """
+        return [
+            {"name": name, "description": self._descriptions.get(name)}
+            for name in self._pipe_funcs
+        ]
+
+    def get_function_schemas(self, names=None) -> List[Dict[str, Any]]:
+        """Return LLM tool-call schemas for one or more registered functions.
+
+        Each entry is an Anthropic-style tool definition: ``name``,
+        ``description`` and an ``input_schema`` JSON Schema describing the
+        function's parameters (its ``data`` model, plus the optional
+        ``options`` model when present). A ``returns`` field carries the JSON
+        Schema of the return type; drop it if your API rejects extra keys.
+
+        Args:
+            names: a single function name, an iterable of names, or None for
+                all registered functions (in registration order).
+
+        Returns:
+            list[dict]: one JSON-serializable tool schema per requested name.
+
+        Raises:
+            ValueError: if any requested name is not registered.
+        """
+        if names is None:
+            names = list(self._pipe_funcs)
+        elif isinstance(names, str):
+            names = [names]
+        else:
+            names = list(names)
+
+        schemas = []
+        for name in names:
+            if name not in self._pipe_funcs:
+                raise ValueError(f"No pipe function registered with name '{name}'")
+
+            properties = {}
+            required = []
+            for index, param in enumerate(self._pipe_func_params[name]):
+                properties[param["name"]] = _json_schema_for_type(param["annotation"])
+                if index == 0:
+                    required.append(param["name"])
+
+            input_schema: Dict[str, Any] = {"type": "object", "properties": properties}
+            if required:
+                input_schema["required"] = required
+
+            schemas.append(
+                {
+                    "name": name,
+                    "description": self._descriptions.get(name) or "",
+                    "input_schema": input_schema,
+                    "returns": _json_schema_for_type(self._return_types.get(name)),
+                }
+            )
+        return schemas
+
+    def run(self, pipe_str: str) -> Any:
+        """Run a unix-pipe-style expression against the registered functions.
+
+        Examples:
+            `{a:1, b:2} | add | format {type:desc}`
+            `generate {seed:5} | add | format {type:desc}`
+
+        The first segment is either an object literal used as the initial
+        input, or a function call that generates the initial data (a source
+        function that takes no input data). Every other segment is a
+        registered function name, optionally followed by an object literal
+        supplying its "options" argument. The output of each function becomes
+        the input data for the next.
+
+        Raises:
+            ValueError: if the pipe string is empty, malformed, references an
+                unregistered function, or passes options to a function that
+                doesn't accept them.
+        """
+        segments = [seg.strip() for seg in pipe_str.split("|")]
+        if not segments or not segments[0]:
+            raise ValueError("Pipe expression must not be empty")
+
+        if segments[0].startswith("{"):
+            # First segment supplies the initial data directly.
+            current_data: Optional[Dict[str, Any]] = _parse_object_literal(segments[0])
+            call_segments = segments[1:]
+        else:
+            # First segment is a source function that generates the data.
+            current_data = None
+            call_segments = segments
+
+        result: Any = current_data
+        for segment in call_segments:
+            name, options = _parse_call_segment(segment)
+            result = self._invoke(name, current_data, options)
+            current_data = (
+                result.model_dump() if isinstance(result, BaseModel) else result
+            )
+
+        return result
+
+    def _invoke(
+        self,
+        name: str,
+        data: Optional[Dict[str, Any]],
+        options: Optional[Dict[str, Any]],
+    ) -> Any:
+        """Call a registered pipe function with the given data and options.
+
+        `data` is the upstream data dict (or None for a source function with
+        no input). It is validated into the function's first parameter model;
+        a function with no parameters is treated as a data generator.
+        """
+        if name not in self._pipe_funcs:
+            raise ValueError(f"No pipe function registered with name '{name}'")
+
+        func = self._pipe_funcs[name]
+        params = self._pipe_func_params[name]
+        call_args = []
+
+        if params:
+            if params[0]["is_stream"]:
+                # A stream stage receives the upstream Stream object untouched,
+                # preserving laziness. Feeding it a single item is a mismatch.
+                if not isinstance(data, Stream):
+                    raise ValueError(
+                        f"Pipe function '{name}' expects a stream but received non-stream input"
+                    )
+                call_args.append(data)
+            else:
+                if isinstance(data, Stream):
+                    raise ValueError(
+                        f"Pipe function '{name}' expects a single item but received a stream"
+                    )
+                data_model_cls = params[0]["annotation"]
+                call_args.append(data_model_cls(**(data or {})))
+        elif data is not None:
+            raise ValueError(f"Pipe function '{name}' takes no data but received input")
+
+        if len(params) > 1:
+            options_param = params[1]
+            if options is not None:
+                call_args.append(options_param["annotation"](**options))
+            else:
+                # Options are optional; fall back to the parameter's default.
+                call_args.append(options_param["default"])
+        elif options is not None:
+            raise ValueError(f"Pipe function '{name}' does not accept options")
+
+        return func(*call_args)
