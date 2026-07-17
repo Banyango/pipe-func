@@ -1,6 +1,6 @@
 import pytest
 
-from pipe_func.nodes import AndOr, Pipe, Seq
+from pipe_func.nodes import AndOr, Pipe, Sequence
 from pipe_func.parser import Parser
 from pipe_func.stages import Call, Literal
 from pipe_func.tokenizer import Tokenizer
@@ -65,7 +65,7 @@ def test_parse_should_bind_and_tighter_than_semicolon_when_both_are_present():
     node = parser.parse(expression)
 
     # Assert: `(a && b) ; c`
-    assert node == Seq(
+    assert node == Sequence(
         [
             AndOr(Pipe([Call("a", None)]), "&&", Pipe([Call("b", None)])),
             Pipe([Call("c", None)]),
@@ -98,7 +98,7 @@ def test_parse_should_flatten_nodes_when_expression_has_multiple_semicolons():
     node = parser.parse(expression)
 
     # Assert
-    assert node == Seq(
+    assert node == Sequence(
         [Pipe([Call("a", None)]), Pipe([Call("b", None)]), Pipe([Call("c", None)])]
     )
 

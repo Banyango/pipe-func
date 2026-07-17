@@ -25,7 +25,7 @@ types in ``stages``, so ``pipeline`` can import any of them without a cycle.
 
 from typing import List, Optional, Tuple
 
-from .nodes import AndOr, Node, Pipe, Seq
+from .nodes import AndOr, Node, Pipe, Sequence
 from .stages import Call, Literal, Stage, parse_call_segment, parse_object_literal
 from .tokenizer import Tokenizer
 
@@ -81,7 +81,7 @@ class Parser:
                 self._pos += 1
                 break
             nodes.append(self._parse_and_or())
-        return nodes[0] if len(nodes) == 1 else Seq(nodes)
+        return nodes[0] if len(nodes) == 1 else Sequence(nodes)
 
     def _parse_and_or(self) -> Node:
         node: Node = self._parse_pipe()
@@ -102,9 +102,7 @@ class Parser:
 
     def _parse_stage(self) -> Stage:
         if self._pos >= len(self._tokens) or self._tokens[self._pos][0] != "segment":
-            raise ValueError(
-                f"Expected a stage in pipe expression: {self._source!r}"
-            )
+            raise ValueError(f"Expected a stage in pipe expression: {self._source!r}")
         text = self._tokens[self._pos][1].strip()
         self._pos += 1
 

@@ -82,7 +82,9 @@ class Tokenizer:
             index += 1
 
         if quote:
-            raise ValueError(f"Unterminated {quote} string in pipe expression: {text!r}")
+            raise ValueError(
+                f"Unterminated {quote} string in pipe expression: {text!r}"
+            )
         if depth:
             raise ValueError(f"Unbalanced '{{' in pipe expression: {text!r}")
 

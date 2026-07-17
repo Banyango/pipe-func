@@ -29,7 +29,7 @@ class AndOr:
 
 
 @dataclass(frozen=True)
-class Seq:
+class Sequence:
     """``a ; b`` — run each in order regardless of whether the previous raised.
 
     The left side's failure is discarded the way a shell overwrites ``$?``; only
@@ -39,4 +39,4 @@ class Seq:
     nodes: List["Node"]
 
 
-Node = Union[Pipe, AndOr, Seq]
+Node = Union[Pipe, AndOr, Sequence]

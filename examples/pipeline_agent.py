@@ -37,6 +37,7 @@ from pipe_func import Pipeline, Stream, register_stream_builtins
 
 load_dotenv()
 
+
 class User(BaseModel):
     name: str
     age: int = 0
@@ -218,7 +219,11 @@ def main() -> None:
     )
 
     # Inline mode drops get_tool entirely; discovery mode keeps it.
-    tools = [search_tools, run_pipeline] if INLINE_SCHEMAS else [search_tools, get_tool, run_pipeline]
+    tools = (
+        [search_tools, run_pipeline]
+        if INLINE_SCHEMAS
+        else [search_tools, get_tool, run_pipeline]
+    )
     system = SYSTEM_INLINE if INLINE_SCHEMAS else SYSTEM_DISCOVER
 
     api_key = os.getenv("CLAUDE_CODE_OAUTH_TOKEN")

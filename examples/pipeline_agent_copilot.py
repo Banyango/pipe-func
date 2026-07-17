@@ -74,7 +74,9 @@ class SearchToolsParams(BaseModel):
 
 
 class GetToolParams(BaseModel):
-    name: str = Field(description="The registered stage name, as returned by search_tools.")
+    name: str = Field(
+        description="The registered stage name, as returned by search_tools."
+    )
 
 
 class RunPipelineParams(BaseModel):
@@ -168,7 +170,11 @@ async def main() -> None:
         "Get the second page of users with 3 per page, then only the ones named Tim."
     )
 
-    tools = [search_tools, run_pipeline] if INLINE_SCHEMAS else [search_tools, get_tool, run_pipeline]
+    tools = (
+        [search_tools, run_pipeline]
+        if INLINE_SCHEMAS
+        else [search_tools, get_tool, run_pipeline]
+    )
     system = SYSTEM_INLINE if INLINE_SCHEMAS else SYSTEM_DISCOVER
 
     input_tokens = output_tokens = tool_calls = 0

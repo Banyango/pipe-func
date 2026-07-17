@@ -106,9 +106,7 @@ def merge_rows(out_path: Path, new_rows: list[dict]) -> list[dict]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(Path(__file__).parent / "results.csv"))
-    parser.add_argument(
-        "--model", default=os.getenv("COPILOT_MODEL", "gpt-5-mini")
-    )
+    parser.add_argument("--model", default=os.getenv("COPILOT_MODEL", "gpt-5-mini"))
     parser.add_argument(
         "--agent",
         choices=sorted(AGENTS),

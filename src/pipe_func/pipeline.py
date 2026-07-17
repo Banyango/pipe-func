@@ -13,9 +13,9 @@ from typing import Any, Callable, Dict, List, Optional, TypeVar, get_type_hints
 
 from pydantic import BaseModel
 
-from .nodes import AndOr, Node, Pipe, Seq
+from .nodes import AndOr, Node, Pipe, Sequence
 from .parser import Parser
-from .stages import Call, Literal
+from .stages import Literal
 from .stream import Stream, is_stream_annotation, stream_element_type
 from .tokenizer import Tokenizer
 
@@ -266,7 +266,9 @@ class Pipeline:
             raise ValueError("Function must have a name")
         if name in self._pipe_funcs:
             raise ValueError(f"Tool with name '{name}' already registered on pipeline")
+
         params, return_type = _extract_signature(func, name)
+
         self._pipe_funcs[name] = func
         self._pipe_func_params[name] = params
         self._descriptions[name] = description
@@ -392,7 +394,7 @@ class Pipeline:
             return self._eval_pipe(node)
         if isinstance(node, AndOr):
             return self._eval_and_or(node)
-        if isinstance(node, Seq):
+        if isinstance(node, Sequence):
             return self._eval_seq(node)
         raise TypeError(f"Unknown pipe expression node: {node!r}")
 
@@ -437,7 +439,7 @@ class Pipeline:
 
         return self._eval(node.right) if node.op == "&&" else left
 
-    def _eval_seq(self, node: Seq) -> Any:
+    def _eval_seq(self, node: Sequence) -> Any:
         """Run `a ; b`, discarding every failure but the last pipe's."""
         *leading, last = node.nodes
         for item in leading:

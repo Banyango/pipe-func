@@ -212,7 +212,9 @@ def _merged_model(left_type: type, right_type: type) -> type[BaseModel]:
 def sort_by(data: Stream[T], options: SortByOptions = SortByOptions()) -> Stream[T]:
     """Sort a stream by a field (set desc:true for descending)."""
     _check_field(data.element_type, options.field)
-    items = sorted(data, key=lambda it: getattr(it, options.field), reverse=options.desc)
+    items = sorted(
+        data, key=lambda it: getattr(it, options.field), reverse=options.desc
+    )
     return Stream(iter(items), data.element_type)
 
 
@@ -250,7 +252,9 @@ def where_lt(data: Stream[T], options: CompareOptions = CompareOptions()) -> Str
     return Stream(_gen(), data.element_type)
 
 
-def distinct(data: Stream[T], options: DistinctOptions = DistinctOptions()) -> Stream[T]:
+def distinct(
+    data: Stream[T], options: DistinctOptions = DistinctOptions()
+) -> Stream[T]:
     """Keep the first item for each distinct value of a field."""
     _check_field(data.element_type, options.field)
 
@@ -307,26 +311,94 @@ def count(data: Stream[T]) -> CountResult:
 
 def build_pipeline() -> Pipeline:
     pipeline = Pipeline(load_registry=False)
-    pipeline.register_function(getusers, name="getusers", description="Source all users (user_id, name, age).")
-    pipeline.register_function(getcourses, name="getcourses", description="Source all courses (course_id, title, difficulty).")
-    pipeline.register_function(gettags, name="gettags", description="Source all tags (tag_id, tag).")
-    pipeline.register_function(getenrollments, name="getenrollments", description="Source all enrollments (user_id, course_id, grade).")
-    pipeline.register_function(getcoursetags, name="getcoursetags", description="Source all course-tag links (course_id, tag_id).")
-    pipeline.register_function(getinstructors, name="getinstructors", description="Source all instructors (instructor_id, instructor_name, expertise).")
-    pipeline.register_function(getcourseinstructors, name="getcourseinstructors", description="Source all course-instructor links (course_id, instructor_id).")
-    pipeline.register_function(getvideos, name="getvideos", description="Source all videos (video_id, video_title, duration_min).")
-    pipeline.register_function(getcoursevideos, name="getcoursevideos", description="Source all course-video links (course_id, video_id, position).")
-    pipeline.register_function(getuservideolikes, name="getuservideolikes", description="Source all user-video likes (user_id, video_id).")
-    pipeline.register_function(getvideocomments, name="getvideocomments", description="Source all video comments (comment_id, video_id, user_id, body).")
-    pipeline.register_function(getquizzes, name="getquizzes", description="Source all quizzes (quiz_id, course_id, quiz_title).")
-    pipeline.register_function(getquizattempts, name="getquizattempts", description="Source all quiz attempts (user_id, quiz_id, score).")
+    pipeline.register_function(
+        getusers, name="getusers", description="Source all users (user_id, name, age)."
+    )
+    pipeline.register_function(
+        getcourses,
+        name="getcourses",
+        description="Source all courses (course_id, title, difficulty).",
+    )
+    pipeline.register_function(
+        gettags, name="gettags", description="Source all tags (tag_id, tag)."
+    )
+    pipeline.register_function(
+        getenrollments,
+        name="getenrollments",
+        description="Source all enrollments (user_id, course_id, grade).",
+    )
+    pipeline.register_function(
+        getcoursetags,
+        name="getcoursetags",
+        description="Source all course-tag links (course_id, tag_id).",
+    )
+    pipeline.register_function(
+        getinstructors,
+        name="getinstructors",
+        description="Source all instructors (instructor_id, instructor_name, expertise).",
+    )
+    pipeline.register_function(
+        getcourseinstructors,
+        name="getcourseinstructors",
+        description="Source all course-instructor links (course_id, instructor_id).",
+    )
+    pipeline.register_function(
+        getvideos,
+        name="getvideos",
+        description="Source all videos (video_id, video_title, duration_min).",
+    )
+    pipeline.register_function(
+        getcoursevideos,
+        name="getcoursevideos",
+        description="Source all course-video links (course_id, video_id, position).",
+    )
+    pipeline.register_function(
+        getuservideolikes,
+        name="getuservideolikes",
+        description="Source all user-video likes (user_id, video_id).",
+    )
+    pipeline.register_function(
+        getvideocomments,
+        name="getvideocomments",
+        description="Source all video comments (comment_id, video_id, user_id, body).",
+    )
+    pipeline.register_function(
+        getquizzes,
+        name="getquizzes",
+        description="Source all quizzes (quiz_id, course_id, quiz_title).",
+    )
+    pipeline.register_function(
+        getquizattempts,
+        name="getquizattempts",
+        description="Source all quiz attempts (user_id, quiz_id, score).",
+    )
     register_stream_builtins(pipeline)  # paginate, filter (field==value)
-    pipeline.register_function(where_gt, name="where_gt", description="Keep items where field > value.")
-    pipeline.register_function(where_lt, name="where_lt", description="Keep items where field < value.")
-    pipeline.register_function(sort_by, name="sort_by", description="Sort a stream by a field (desc optional).")
-    pipeline.register_function(limit, name="limit", description="Keep the first n items of a stream.")
-    pipeline.register_function(skip, name="skip", description="Drop the first n items of a stream.")
-    pipeline.register_function(distinct, name="distinct", description="Keep the first item per distinct field value.")
-    pipeline.register_function(join, name="join", description="Inner-join the stream with another table by name on left_on==right_on.")
-    pipeline.register_function(count, name="count", description="Reduce a stream to a count of its items.")
+    pipeline.register_function(
+        where_gt, name="where_gt", description="Keep items where field > value."
+    )
+    pipeline.register_function(
+        where_lt, name="where_lt", description="Keep items where field < value."
+    )
+    pipeline.register_function(
+        sort_by, name="sort_by", description="Sort a stream by a field (desc optional)."
+    )
+    pipeline.register_function(
+        limit, name="limit", description="Keep the first n items of a stream."
+    )
+    pipeline.register_function(
+        skip, name="skip", description="Drop the first n items of a stream."
+    )
+    pipeline.register_function(
+        distinct,
+        name="distinct",
+        description="Keep the first item per distinct field value.",
+    )
+    pipeline.register_function(
+        join,
+        name="join",
+        description="Inner-join the stream with another table by name on left_on==right_on.",
+    )
+    pipeline.register_function(
+        count, name="count", description="Reduce a stream to a count of its items."
+    )
     return pipeline

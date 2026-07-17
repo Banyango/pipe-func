@@ -105,7 +105,9 @@ class ItemsParams(BaseModel):
 
 
 class JoinParams(BaseModel):
-    items: str = Field(description="A JSON array of objects (the left side of the join).")
+    items: str = Field(
+        description="A JSON array of objects (the left side of the join)."
+    )
     right: str = Field(
         description="The table to join against: one of "
         "users, courses, tags, enrollments, course_tags."
@@ -117,12 +119,16 @@ class JoinParams(BaseModel):
 # --- sources: one tool per table --------------------------------------------
 
 
-@define_tool(description="List every user. Returns a JSON array of {user_id, name, age}.")
+@define_tool(
+    description="List every user. Returns a JSON array of {user_id, name, age}."
+)
 def get_users(params: NoParams) -> str:
     return json.dumps(data.USERS)
 
 
-@define_tool(description="List every course. Returns a JSON array of {course_id, title, difficulty}.")
+@define_tool(
+    description="List every course. Returns a JSON array of {course_id, title, difficulty}."
+)
 def get_courses(params: NoParams) -> str:
     return json.dumps(data.COURSES)
 
@@ -161,7 +167,9 @@ def get_course_instructors(params: NoParams) -> str:
     return json.dumps(data.COURSE_INSTRUCTORS)
 
 
-@define_tool(description="List every video. Returns {video_id, video_title, duration_min}.")
+@define_tool(
+    description="List every video. Returns {video_id, video_title, duration_min}."
+)
 def get_videos(params: NoParams) -> str:
     return json.dumps(data.VIDEOS)
 
@@ -203,10 +211,14 @@ def get_quiz_attempts(params: NoParams) -> str:
 # --- generic list operators -------------------------------------------------
 
 
-@define_tool(description="Return a single page of a JSON list (1-based page, given size).")
+@define_tool(
+    description="Return a single page of a JSON list (1-based page, given size)."
+)
 def paginate(params: PaginateParams) -> str:
     try:
-        return json.dumps(data.rows_paginate(_load(params.items), params.page, params.size))
+        return json.dumps(
+            data.rows_paginate(_load(params.items), params.page, params.size)
+        )
     except ValueError as exc:
         return f"error: {exc}"
 
@@ -216,15 +228,21 @@ def paginate(params: PaginateParams) -> str:
 )
 def filter(params: FilterParams) -> str:
     try:
-        return json.dumps(data.rows_filter(_load(params.items), params.field, params.value))
+        return json.dumps(
+            data.rows_filter(_load(params.items), params.field, params.value)
+        )
     except ValueError as exc:
         return f"error: {exc}"
 
 
-@define_tool(description="Sort a JSON list of objects by a field (desc=true for descending).")
+@define_tool(
+    description="Sort a JSON list of objects by a field (desc=true for descending)."
+)
 def sort_by(params: SortByParams) -> str:
     try:
-        return json.dumps(data.rows_sort_by(_load(params.items), params.field, params.desc))
+        return json.dumps(
+            data.rows_sort_by(_load(params.items), params.field, params.desc)
+        )
     except ValueError as exc:
         return f"error: {exc}"
 
@@ -239,10 +257,14 @@ def skip(params: CountParams) -> str:
     return json.dumps(data.rows_skip(_load(params.items), params.n))
 
 
-@define_tool(description="Keep items where the given numeric field is greater than value.")
+@define_tool(
+    description="Keep items where the given numeric field is greater than value."
+)
 def where_gt(params: CompareParams) -> str:
     try:
-        return json.dumps(data.rows_where_gt(_load(params.items), params.field, params.value))
+        return json.dumps(
+            data.rows_where_gt(_load(params.items), params.field, params.value)
+        )
     except ValueError as exc:
         return f"error: {exc}"
 
@@ -250,7 +272,9 @@ def where_gt(params: CompareParams) -> str:
 @define_tool(description="Keep items where the given numeric field is less than value.")
 def where_lt(params: CompareParams) -> str:
     try:
-        return json.dumps(data.rows_where_lt(_load(params.items), params.field, params.value))
+        return json.dumps(
+            data.rows_where_lt(_load(params.items), params.field, params.value)
+        )
     except ValueError as exc:
         return f"error: {exc}"
 
@@ -276,7 +300,9 @@ def join(params: JoinParams) -> str:
         return f"error: unknown table {params.right!r} (valid: {sorted(data.TABLES)})"
     try:
         return json.dumps(
-            data.rows_join(_load(params.items), right_rows, params.left_on, params.right_on)
+            data.rows_join(
+                _load(params.items), right_rows, params.left_on, params.right_on
+            )
         )
     except ValueError as exc:
         return f"error: {exc}"

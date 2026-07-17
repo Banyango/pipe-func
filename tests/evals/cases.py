@@ -132,8 +132,7 @@ CASES: list[EvalCase] = [
         #   | join course_tags | join tags | distinct {field:tag}
         id="ada_liked_course_tags",
         prompt=(
-            "List the tags of the courses whose videos the user named Ada has "
-            "liked."
+            "List the tags of the courses whose videos the user named Ada has liked."
         ),
         expected=(r"\bpython\b", r"\bdata\b", r"\bai\b"),
     ),

@@ -61,8 +61,7 @@ def _all_users() -> list[dict]:
         "Tim",
     ]
     return [
-        User(name=name, age=20 + index).model_dump()
-        for index, name in enumerate(names)
+        User(name=name, age=20 + index).model_dump() for index, name in enumerate(names)
     ]
 
 
