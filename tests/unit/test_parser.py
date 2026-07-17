@@ -1,0 +1,171 @@
+import pytest
+
+from pipe_func.nodes import AndOr, Pipe, Seq
+from pipe_func.parser import Parser
+from pipe_func.stages import Call, Literal
+from pipe_func.tokenizer import Tokenizer
+
+
+def _create_parser() -> Parser:
+    return Parser(Tokenizer())
+
+
+def test_parse_should_return_single_pipe_when_expression_has_only_stages():
+    # Arrange
+    expression = "{a:1, b:2} | add | format {type:desc}"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert
+    assert node == Pipe(
+        [
+            Literal({"a": 1, "b": 2}),
+            Call("add", None),
+            Call("format", {"type": "desc"}),
+        ]
+    )
+
+
+def test_parse_should_treat_leading_call_as_source_when_expression_starts_without_literal():
+    # Arrange
+    expression = "getusers | paginate {page:2}"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert
+    assert node == Pipe([Call("getusers", None), Call("paginate", {"page": 2})])
+
+
+def test_parse_should_bind_pipe_tighter_than_and_when_both_are_present():
+    # Arrange
+    expression = "a | b && c | d"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert: `(a | b) && (c | d)`, not `a | (b && c) | d`
+    assert node == AndOr(
+        Pipe([Call("a", None), Call("b", None)]),
+        "&&",
+        Pipe([Call("c", None), Call("d", None)]),
+    )
+
+
+def test_parse_should_bind_and_tighter_than_semicolon_when_both_are_present():
+    # Arrange
+    expression = "a && b ; c"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert: `(a && b) ; c`
+    assert node == Seq(
+        [
+            AndOr(Pipe([Call("a", None)]), "&&", Pipe([Call("b", None)])),
+            Pipe([Call("c", None)]),
+        ]
+    )
+
+
+def test_parse_should_associate_left_when_and_and_or_have_equal_precedence():
+    # Arrange
+    expression = "a || b && c"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert: `(a || b) && c`
+    assert node == AndOr(
+        AndOr(Pipe([Call("a", None)]), "||", Pipe([Call("b", None)])),
+        "&&",
+        Pipe([Call("c", None)]),
+    )
+
+
+def test_parse_should_flatten_nodes_when_expression_has_multiple_semicolons():
+    # Arrange
+    expression = "a ; b ; c"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert
+    assert node == Seq(
+        [Pipe([Call("a", None)]), Pipe([Call("b", None)]), Pipe([Call("c", None)])]
+    )
+
+
+def test_parse_should_ignore_trailing_semicolon_when_expression_ends_with_one():
+    # Arrange
+    expression = "getusers ;"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert: a shell treats `a ;` as just `a`
+    assert node == Pipe([Call("getusers", None)])
+
+
+def test_parse_should_keep_pipe_in_one_stage_when_it_appears_inside_an_object_literal():
+    # Arrange: the old split('|') implementation broke this expression apart
+    expression = "filter {name:a|b}"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert
+    assert node == Pipe([Call("filter", {"name": "a|b"})])
+
+
+def test_parse_should_keep_operators_in_one_stage_when_they_appear_inside_a_quoted_string():
+    # Arrange
+    expression = "filter {name:'Tim && Bob ; Ada'}"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert
+    assert node == Pipe([Call("filter", {"name": "Tim && Bob ; Ada"})])
+
+
+def test_parse_should_keep_value_intact_when_object_literal_value_contains_a_comma():
+    # Arrange
+    expression = "filter {name:'Tim, Jr', age:30}"
+    parser = _create_parser()
+
+    # Act
+    node = parser.parse(expression)
+
+    # Assert
+    assert node == Pipe([Call("filter", {"name": "Tim, Jr", "age": 30})])
+
+
+def test_parse_should_raise_when_expression_is_empty():
+    # Arrange
+    expression = "   "
+    parser = _create_parser()
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="must not be empty"):
+        parser.parse(expression)
+
+
+def test_parse_should_raise_when_a_stage_is_missing_between_operators():
+    # Arrange
+    expression = "getusers | | paginate"
+    parser = _create_parser()
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="Empty stage"):
+        parser.parse(expression)

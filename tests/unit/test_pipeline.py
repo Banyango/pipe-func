@@ -1,4 +1,5 @@
 import importlib
+import logging
 import sys
 from functools import partial
 
@@ -466,3 +467,173 @@ def test_register_function_should_raise_when_function_has_no_name():
     with pytest.raises(ValueError) as exc:
         p.register_function(call)
     assert "must have a name" in str(exc.value)
+
+
+class Name(BaseModel):
+    name: str = ""
+
+
+def _create_control_flow_pipeline() -> tuple[pipeline.Pipeline, list[str]]:
+    """A pipeline of sources that record when they run, one of which raises."""
+    calls: list[str] = []
+    p = pipeline.Pipeline(load_registry=False)
+
+    def ok() -> Name:
+        calls.append("ok")
+        return Name(name="ok")
+
+    def other() -> Name:
+        calls.append("other")
+        return Name(name="other")
+
+    def boom() -> Name:
+        calls.append("boom")
+        raise RuntimeError("stage exploded")
+
+    p.register_function(ok)
+    p.register_function(other)
+    p.register_function(boom)
+    return p, calls
+
+
+def test_run_should_run_right_side_when_and_left_side_succeeds():
+    # Arrange
+    p, calls = _create_control_flow_pipeline()
+
+    # Act
+    result = p.run("ok && other")
+
+    # Assert
+    assert calls == ["ok", "other"]
+    assert result == Name(name="other")
+
+
+def test_run_should_skip_right_side_and_propagate_when_and_left_side_fails():
+    # Arrange
+    p, calls = _create_control_flow_pipeline()
+
+    # Act / Assert: `&&` guards the right side but does not absorb the left's
+    # failure, just as `false && b` still exits non-zero.
+    with pytest.raises(RuntimeError, match="stage exploded"):
+        p.run("boom && other")
+    assert calls == ["boom"]
+
+
+def test_run_should_skip_right_side_when_or_left_side_succeeds():
+    # Arrange
+    p, calls = _create_control_flow_pipeline()
+
+    # Act
+    result = p.run("ok || other")
+
+    # Assert
+    assert calls == ["ok"]
+    assert result == Name(name="ok")
+
+
+def test_run_should_run_right_side_when_or_left_side_fails():
+    # Arrange
+    p, calls = _create_control_flow_pipeline()
+
+    # Act
+    result = p.run("boom || other")
+
+    # Assert
+    assert calls == ["boom", "other"]
+    assert result == Name(name="other")
+
+
+def test_run_should_log_absorbed_failure_when_or_takes_the_fallback(caplog):
+    # Arrange
+    p, _ = _create_control_flow_pipeline()
+
+    # Act: the diagnostic survives on the log the way a failed command's stderr
+    # survives in a shell, even though the status is absorbed.
+    with caplog.at_level(logging.WARNING, logger="pipe_func.pipeline"):
+        p.run("boom || other")
+
+    # Assert
+    assert "stage exploded" in caplog.text
+
+
+def test_run_should_propagate_when_both_sides_of_or_fail():
+    # Arrange
+    p, _ = _create_control_flow_pipeline()
+
+    # Act / Assert: the last pipe to run decides the outcome
+    with pytest.raises(RuntimeError, match="stage exploded"):
+        p.run("boom || boom")
+
+
+def test_run_should_continue_and_return_last_value_when_semicolon_left_side_fails():
+    # Arrange
+    p, calls = _create_control_flow_pipeline()
+
+    # Act
+    result = p.run("boom ; other")
+
+    # Assert
+    assert calls == ["boom", "other"]
+    assert result == Name(name="other")
+
+
+def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(caplog):
+    # Arrange
+    p, _ = _create_control_flow_pipeline()
+
+    # Act
+    with caplog.at_level(logging.WARNING, logger="pipe_func.pipeline"):
+        p.run("boom ; other")
+
+    # Assert
+    assert "stage exploded" in caplog.text
+
+
+def test_run_should_propagate_when_semicolon_last_pipe_fails():
+    # Arrange
+    p, calls = _create_control_flow_pipeline()
+
+    # Act / Assert: only a non-final failure is discarded; the list's outcome is
+    # the last pipe's, as with a shell list's exit status.
+    with pytest.raises(RuntimeError, match="stage exploded"):
+        p.run("ok ; boom")
+    assert calls == ["ok", "boom"]
+
+
+def test_run_should_not_flow_data_across_control_operators():
+    # Arrange
+    p, _ = _create_control_flow_pipeline()
+
+    # Act: `ok` produces a model, but `;` starts a fresh pipe, so `other` (a
+    # source taking no data) must not receive it. If data leaked across the
+    # `;`, `_invoke` would reject it with "takes no data but received input".
+    result = p.run("ok ; other")
+
+    # Assert
+    assert result == Name(name="other")
+
+
+def test_run_should_fail_whole_chain_when_a_middle_pipe_stage_raises():
+    # Arrange
+    p = pipeline.Pipeline(load_registry=False)
+    reached = []
+
+    def start() -> AddInput:
+        return AddInput(a=1, b=2)
+
+    def explode(data: AddInput) -> AddInput:
+        raise RuntimeError("middle exploded")
+
+    def downstream(data: AddInput) -> AddResult:
+        reached.append("downstream")
+        return AddResult(result=0)
+
+    p.register_function(start)
+    p.register_function(explode)
+    p.register_function(downstream)
+
+    # Act / Assert: a pipe is implicitly pipefail — a raising stage leaves no
+    # model to hand downstream, so nothing after it runs.
+    with pytest.raises(RuntimeError, match="middle exploded"):
+        p.run("start | explode | downstream")
+    assert reached == []

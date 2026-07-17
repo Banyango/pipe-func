@@ -7,14 +7,21 @@ initialization and exposes registered tools via `get_tools()`.
 """
 
 import inspect
+import logging
 
 from typing import Any, Callable, Dict, List, Optional, TypeVar, get_type_hints
 
 from pydantic import BaseModel
 
+from .nodes import AndOr, Node, Pipe, Seq
+from .parser import Parser
+from .stages import Call, Literal
 from .stream import Stream, is_stream_annotation, stream_element_type
+from .tokenizer import Tokenizer
 
 _TOOL_REGISTRY: Dict[str, Dict[str, Any]] = {}
+
+logger = logging.getLogger(__name__)
 
 # Type variable representing the original function type so we can return it exactly
 F = TypeVar("F", bound=Callable[..., Any])
@@ -191,66 +198,6 @@ stream_source = _make_stream_decorator(_assert_returns_stream)
 stream_op = _make_stream_decorator(_assert_takes_stream)
 
 
-def _parse_value(text: str) -> Any:
-    """Parse a single unquoted literal value from a pipe expression."""
-    text = text.strip()
-    lowered = text.lower()
-    if lowered == "true":
-        return True
-    if lowered == "false":
-        return False
-    if lowered in ("none", "null"):
-        return None
-    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
-        return text[1:-1]
-    try:
-        return int(text)
-    except ValueError:
-        pass
-    try:
-        return float(text)
-    except ValueError:
-        return text
-
-
-def _parse_object_literal(text: str) -> Dict[str, Any]:
-    """Parse a `{key:value, key2:value2}` literal into a dict.
-
-    Keys and values are unquoted bare tokens (e.g. `{a:1, b:2}`); values are
-    coerced to int/float/bool/None where possible, otherwise left as strings.
-    """
-    text = text.strip()
-    if not (text.startswith("{") and text.endswith("}")):
-        raise ValueError(
-            f"Expected an object literal like '{{a:1, b:2}}', got: {text!r}"
-        )
-    inner = text[1:-1].strip()
-    if not inner:
-        return {}
-
-    result: Dict[str, Any] = {}
-    for part in inner.split(","):
-        part = part.strip()
-        if not part:
-            continue
-        if ":" not in part:
-            raise ValueError(f"Expected 'key:value' pair, got: {part!r}")
-        key, _, value = part.partition(":")
-        result[key.strip()] = _parse_value(value)
-    return result
-
-
-def _parse_call_segment(segment: str) -> tuple[str, Optional[Dict[str, Any]]]:
-    """Parse a `name` or `name {opt:val}` pipe segment into (name, options)."""
-    segment = segment.strip()
-    brace_idx = segment.find("{")
-    if brace_idx == -1:
-        return segment, None
-    name = segment[:brace_idx].strip()
-    options = _parse_object_literal(segment[brace_idx:])
-    return name, options
-
-
 _JSON_SCALAR_TYPES = {
     str: "string",
     int: "integer",
@@ -297,6 +244,7 @@ class Pipeline:
         self._pipe_func_params = {}
         self._descriptions = {}
         self._return_types = {}
+        self._parser = Parser(Tokenizer())
 
         if load_registry:
             for name, meta in _TOOL_REGISTRY.items():
@@ -399,41 +347,105 @@ class Pipeline:
         Examples:
             `{a:1, b:2} | add | format {type:desc}`
             `generate {seed:5} | add | format {type:desc}`
+            `getusers | filter {name:Tim} || getadmins`
+            `seed | validate && seed | commit`
+            `getusers ; getcourses`
 
-        The first segment is either an object literal used as the initial
-        input, or a function call that generates the initial data (a source
-        function that takes no input data). Every other segment is a
-        registered function name, optionally followed by an object literal
-        supplying its "options" argument. The output of each function becomes
-        the input data for the next.
+        A pipe (`|`) chains stages by data flow: the first stage is either an
+        object literal used as the initial input or a source function that
+        generates it, and each stage's output becomes the next one's input.
+
+        The control operators borrow the shell's meaning, with a raised
+        exception standing in for a non-zero exit status. They separate whole
+        pipes rather than stages, so data does not flow across them — the right
+        side of `&&`, `||` or `;` starts a fresh pipe:
+
+        * `a && b` runs `b` only if `a` succeeded. A failure in `a` propagates;
+          `&&` guards `b`, it doesn't absorb `a`'s error.
+        * `a || b` runs `b` only if `a` failed, absorbing `a`'s exception and
+          logging it.
+        * `a ; b` runs both regardless, discarding `a`'s failure (as a shell
+          overwrites `$?`) and logging it.
+
+        In every case the value — and the failure — of the last pipe to run is
+        the one that surfaces, matching a shell list's exit status. Discarded
+        failures are logged to this module's logger rather than returned,
+        because in a shell a failed command's diagnostic went to stderr and was
+        never part of the data path.
+
+        Note that a stage returning a `Stream` has only been *constructed* by
+        the time it's evaluated, so `||` and `;` see errors raised while
+        building the stream, not errors raised later while the caller iterates
+        it. Catching those would mean pulling an item to find out, which would
+        cost the laziness streams exist to provide.
 
         Raises:
             ValueError: if the pipe string is empty, malformed, references an
                 unregistered function, or passes options to a function that
                 doesn't accept them.
         """
-        segments = [seg.strip() for seg in pipe_str.split("|")]
-        if not segments or not segments[0]:
-            raise ValueError("Pipe expression must not be empty")
+        return self._eval(self._parser.parse(pipe_str))
 
-        if segments[0].startswith("{"):
-            # First segment supplies the initial data directly.
-            current_data: Optional[Dict[str, Any]] = _parse_object_literal(segments[0])
-            call_segments = segments[1:]
-        else:
-            # First segment is a source function that generates the data.
-            current_data = None
-            call_segments = segments
+    def _eval(self, node: Node) -> Any:
+        """Evaluate one AST node."""
+        if isinstance(node, Pipe):
+            return self._eval_pipe(node)
+        if isinstance(node, AndOr):
+            return self._eval_and_or(node)
+        if isinstance(node, Seq):
+            return self._eval_seq(node)
+        raise TypeError(f"Unknown pipe expression node: {node!r}")
+
+    def _eval_pipe(self, node: Pipe) -> Any:
+        """Run a `|` chain, threading each stage's output into the next.
+
+        The chain fails as a unit: a raising stage leaves no model to hand
+        downstream, so there is no shell-style "run the rest on short stdin".
+        """
+        stages = node.stages
+        current_data: Optional[Dict[str, Any]] = None
+        rest = stages
+
+        if isinstance(stages[0], Literal):
+            # First stage supplies the initial data directly.
+            current_data = stages[0].value
+            rest = stages[1:]
 
         result: Any = current_data
-        for segment in call_segments:
-            name, options = _parse_call_segment(segment)
-            result = self._invoke(name, current_data, options)
+        for stage in rest:
+            if isinstance(stage, Literal):
+                raise ValueError(
+                    "An object literal may only start a pipe, not follow a '|'"
+                )
+            result = self._invoke(stage.name, current_data, stage.options)
             current_data = (
                 result.model_dump() if isinstance(result, BaseModel) else result
             )
 
         return result
+
+    def _eval_and_or(self, node: AndOr) -> Any:
+        """Run `a && b` / `a || b`, branching on whether the left side raised."""
+        try:
+            left = self._eval(node.left)
+        except Exception as exc:
+            if node.op == "&&":
+                # `false && b` still exits non-zero: the guard doesn't swallow.
+                raise
+            logger.warning("pipe failed, taking '||' fallback: %s", exc)
+            return self._eval(node.right)
+
+        return self._eval(node.right) if node.op == "&&" else left
+
+    def _eval_seq(self, node: Seq) -> Any:
+        """Run `a ; b`, discarding every failure but the last pipe's."""
+        *leading, last = node.nodes
+        for item in leading:
+            try:
+                self._eval(item)
+            except Exception as exc:
+                logger.warning("pipe failed, continuing past ';': %s", exc)
+        return self._eval(last)
 
     def _invoke(
         self,
