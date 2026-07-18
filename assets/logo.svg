@@ -1,0 +1,33 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pipe-Func">
+  <defs>
+    <linearGradient id="pf-flow" x1="40" y1="128" x2="216" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6EA8DC"/>
+      <stop offset="1" stop-color="#4C78A8"/>
+    </linearGradient>
+    <linearGradient id="pf-bg" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1B1B1F"/>
+      <stop offset="1" stop-color="#0D0D10"/>
+    </linearGradient>
+  </defs>
+
+  <!-- rounded tile -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#pf-bg)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="51.5" fill="none" stroke="#2A2A31" stroke-width="1"/>
+
+  <!-- data flowing through the pipe: one continuous stroke threading three stages -->
+  <path d="M56 128 H200"
+        stroke="url(#pf-flow)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- stage nodes -->
+  <circle cx="56" cy="128" r="15" fill="#0D0D10" stroke="url(#pf-flow)" stroke-width="9"/>
+  <circle cx="128" cy="128" r="15" fill="#0D0D10" stroke="url(#pf-flow)" stroke-width="9"/>
+  <circle cx="200" cy="128" r="15" fill="#0D0D10" stroke="url(#pf-flow)" stroke-width="9"/>
+
+  <!-- pipe glyphs marking the joins -->
+  <rect x="88" y="112" width="6" height="32" rx="3" fill="#F58518"/>
+  <rect x="162" y="112" width="6" height="32" rx="3" fill="#F58518"/>
+
+  <!-- prompt caret above, hinting the unix/terminal lineage -->
+  <path d="M92 74 L112 88 L92 102" stroke="#6EA8DC" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="120" y="176" width="44" height="9" rx="4.5" fill="#3A3A43"/>
+</svg>
