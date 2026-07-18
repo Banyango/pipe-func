@@ -394,14 +394,16 @@ class Pipeline:
           `&&` guards `b`, it doesn't absorb `a`'s error.
         * `a || b` runs `b` only if `a` failed, absorbing `a`'s exception and
           logging it.
-        * `a ; b` runs both regardless, discarding `a`'s failure (as a shell
-          overwrites `$?`) and logging it.
+        * `a ; b` runs both regardless and returns a list `[a_result,
+          b_result]` — every pipe's output surfaces, in order. A pipe that
+          raises contributes its exception in place of a value (still logged),
+          so neither its success nor its failure is hidden from the caller.
 
-        In every case the value — and the failure — of the last pipe to run is
-        the one that surfaces, matching a shell list's exit status. Discarded
-        failures are logged to this module's logger rather than returned,
-        because in a shell a failed command's diagnostic went to stderr and was
-        never part of the data path.
+        For `&&` and `||` the value — and the failure — of the last pipe to run
+        is the one that surfaces, matching a shell list's exit status. Failures
+        absorbed by `||` are logged to this module's logger rather than
+        returned, because in a shell a failed command's diagnostic went to
+        stderr and was never part of the data path.
 
         Note that a stage returning a `Stream` has only been *constructed* by
         the time it's evaluated, so `||` and `;` see errors raised while
@@ -468,14 +470,22 @@ class Pipeline:
         return self._eval(node.right) if node.op == "&&" else left
 
     def _eval_seq(self, node: Sequence) -> Any:
-        """Run `a ; b`, discarding every failure but the last pipe's."""
-        *leading, last = node.nodes
-        for item in leading:
+        """Run `a ; b`, returning a list of every pipe's result.
+
+        Unlike `&&`/`||`, `;` runs each pipe independently and surfaces them
+        all: the return value is a list with one entry per pipe, in order. A
+        pipe that raises contributes its exception in place of a value (still
+        logged) rather than aborting the sequence, so a caller can inspect both
+        the successes and the failures.
+        """
+        results: List[Any] = []
+        for item in node.nodes:
             try:
-                self._eval(item)
+                results.append(self._eval(item))
             except Exception as exc:
                 logger.warning("pipe failed, continuing past ';': %s", exc)
-        return self._eval(last)
+                results.append(exc)
+        return results
 
     def _invoke(
         self,

@@ -1,4 +1,4 @@
-.PHONY: help install test lint format type-check clean build docs
+.PHONY: help install test lint format type-check clean build docs evals-plot
 
 install:
 	uv sync --all-groups
@@ -14,6 +14,9 @@ build-test:
 
 test:  ## Run tests with pytest
 	uv run pytest
+
+evals-plot:  ## Render eval results to tests/evals/results.png
+	uv run --with matplotlib python tests/evals/plot_evals.py
 
 lint:  ## Run linting with ruff
 	uv run ruff check . --fix

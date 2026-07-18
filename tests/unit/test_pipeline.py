@@ -591,7 +591,7 @@ def test_run_should_propagate_when_both_sides_of_or_fail() -> None:
         p.run("boom || boom")
 
 
-def test_run_should_continue_and_return_last_value_when_semicolon_left_side_fails() -> (
+def test_run_should_return_all_results_with_error_in_place_when_semicolon_left_side_fails() -> (
     None
 ):
     # Arrange
@@ -600,9 +600,13 @@ def test_run_should_continue_and_return_last_value_when_semicolon_left_side_fail
     # Act
     result = p.run("boom ; other")
 
-    # Assert
+    # Assert: both pipes run; `;` returns a list with the failing pipe's
+    # exception in place of a value, followed by the successful pipe's output.
     assert calls == ["boom", "other"]
-    assert result == Name(name="other")
+    assert isinstance(result, list)
+    assert isinstance(result[0], RuntimeError)
+    assert str(result[0]) == "stage exploded"
+    assert result[1] == Name(name="other")
 
 
 def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(
@@ -619,15 +623,21 @@ def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(
     assert "stage exploded" in caplog.text
 
 
-def test_run_should_propagate_when_semicolon_last_pipe_fails() -> None:
+def test_run_should_capture_rather_than_propagate_when_semicolon_last_pipe_fails() -> (
+    None
+):
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
-    # Act / Assert: only a non-final failure is discarded; the list's outcome is
-    # the last pipe's, as with a shell list's exit status.
-    with pytest.raises(RuntimeError, match="stage exploded"):
-        p.run("ok ; boom")
+    # Act: `;` runs every pipe and surfaces each result, so a failure in the
+    # last pipe is captured in the returned list rather than propagated.
+    result = p.run("ok ; boom")
+
+    # Assert
     assert calls == ["ok", "boom"]
+    assert result[0] == Name(name="ok")
+    assert isinstance(result[1], RuntimeError)
+    assert str(result[1]) == "stage exploded"
 
 
 def test_run_should_not_flow_data_across_control_operators() -> None:
@@ -639,8 +649,8 @@ def test_run_should_not_flow_data_across_control_operators() -> None:
     # `;`, `_invoke` would reject it with "takes no data but received input".
     result = p.run("ok ; other")
 
-    # Assert
-    assert result == Name(name="other")
+    # Assert: each pipe ran on its own fresh input and both results surface.
+    assert result == [Name(name="ok"), Name(name="other")]
 
 
 def test_run_should_fail_whole_chain_when_a_middle_pipe_stage_raises() -> None:

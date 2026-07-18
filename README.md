@@ -1,6 +1,6 @@
 <p align="center">
   <picture>
-    <img src="assets/logo.jpg" width="256" alt="Pipe-func">
+    <img src="assets/logo.svg" width="256" alt="Pipe-func">
   </picture>
 </p>
 
@@ -8,6 +8,10 @@
 
 <p align="center">
   <em>Fast Tool calls using unix-like pipes</em>
+</p>
+
+<p align="center">
+  <img src="tests/evals/results.png" width="720" alt="Eval results: pipeline agent vs. flat-tools agent">
 </p>
 
 <p align="center">
