@@ -145,6 +145,11 @@ Pipe syntax: segments separated by `|`. The first segment is the source (an
 object literal like `{a:1, b:2}`, or a source stage like `getusers`). Each later
 segment is a stage name with optional `{key:value}` options. Streams flow
 through operators like `filter`, `sort_by`, `where_gt`, `limit` and `paginate`.
+
+Multiple pipes can be combined: `a && b` runs `b` only if `a` succeeded, `a ||
+b` runs `b` only if `a` failed, and `a ; b` runs both regardless. Data does not
+flow across these operators — each side is its own independent pipe.
+
 Answer the user based on what run_pipeline returns."""
 
 SYSTEM_DISCOVER = """You are a data assistant backed by a typed pipeline.
@@ -158,6 +163,11 @@ Pipe syntax: segments separated by `|`. The first segment is the source (an
 object literal like `{a:1, b:2}`, or a source stage like `getusers`). Each later
 segment is a stage name with optional `{key:value}` options. Streams flow
 through operators like `filter`, `sort_by`, `where_gt`, `limit` and `paginate`.
+
+Multiple pipes can be combined: `a && b` runs `b` only if `a` succeeded, `a ||
+b` runs `b` only if `a` failed, and `a ; b` runs both regardless. Data does not
+flow across these operators — each side is its own independent pipe.
+
 Answer the user based on what run_pipeline returns."""
 
 

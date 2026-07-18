@@ -192,7 +192,13 @@ The pipeline is your only capability. To answer a request:
 Pipe syntax: segments separated by `|`. The first segment is the source (an
 object literal like `{a:1, b:2}`, or a source stage). Each later segment is a
 stage name with optional `{key:value}` options. Streams flow through stages
-like `paginate` and `filter`. Answer the user based on what run_pipeline returns."""
+like `paginate` and `filter`.
+
+Multiple pipes can be combined: `a && b` runs `b` only if `a` succeeded, `a ||
+b` runs `b` only if `a` failed, and `a ; b` runs both regardless. Data does not
+flow across these operators — each side is its own independent pipe.
+
+Answer the user based on what run_pipeline returns."""
 
 # Three-step loop: discover names, then fetch each schema with get_tool.
 SYSTEM_DISCOVER = """You are a data assistant backed by a typed pipeline.
@@ -205,7 +211,13 @@ The pipeline is your only capability. To answer a request:
 Pipe syntax: segments separated by `|`. The first segment is the source (an
 object literal like `{a:1, b:2}`, or a source stage). Each later segment is a
 stage name with optional `{key:value}` options. Streams flow through stages
-like `paginate` and `filter`. Answer the user based on what run_pipeline returns."""
+like `paginate` and `filter`.
+
+Multiple pipes can be combined: `a && b` runs `b` only if `a` succeeded, `a ||
+b` runs `b` only if `a` failed, and `a ; b` runs both regardless. Data does not
+flow across these operators — each side is its own independent pipe.
+
+Answer the user based on what run_pipeline returns."""
 
 
 def main() -> None:

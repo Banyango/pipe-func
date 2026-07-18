@@ -156,6 +156,27 @@ CASES: list[EvalCase] = [
         ),
         expected=(r"\bprogramming\b", r"\bdata\b"),
     ),
+    # --- control-operator cases ----------------------------------------------
+    # These are naturally solved with Pipeline.run's `;`/`&&`/`||` control
+    # operators rather than a single straight-line pipe.
+    EvalCase(
+        # getcourses | filter {tag:rust} || getcourses          (bad field -> fallback)
+        id="unknown_tag_field_falls_back_to_all_courses",
+        prompt=(
+            "Try to filter courses by a tag field; if that fails, just list all "
+            "course titles instead."
+        ),
+        expected=(r"\bPython\b", r"\bDatabases\b", r"\bML\b", r"\bWebDev\b"),
+    ),
+    EvalCase(
+        # getcourses | filter {title:ML} ; getcourses   (data doesn't cross ';')
+        id="lookup_then_separately_list_all_courses",
+        prompt=(
+            "Look up the course titled ML, then separately list all course "
+            "titles instead."
+        ),
+        expected=(r"\bPython\b", r"\bDatabases\b", r"\bML\b", r"\bWebDev\b"),
+    ),
 ]
 
 

@@ -27,6 +27,15 @@ getusers | paginate {page:2, size:3} | filter {name:Tim}
 {a:1, b:2} | add | format {type:desc}
 ```
 
+Independent pipes can also be combined with `&&`, `||` and `;`: `&&` guards on
+success (`a && b` runs `b` only if `a` succeeded), `||` falls back on failure
+(`a || b` runs `b` only if `a` failed), and `;` always runs both regardless —
+data doesn't cross these operators, e.g.:
+
+```
+getusers | filter {name:Tim} || getadmins
+```
+
 ### Run it
 
 Built on the Anthropic **Tool Runner** (`client.beta.messages.tool_runner`)
