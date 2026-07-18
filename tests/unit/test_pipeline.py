@@ -1,6 +1,7 @@
 import importlib
 import logging
 import sys
+import types
 from functools import partial
 
 import pytest
@@ -17,14 +18,16 @@ class ToolOptions(BaseModel):
     factor: int = 1
 
 
-def _reload_pipeline_module():
+def _reload_pipeline_module() -> types.ModuleType:
     """Helper to reload the pipeline module and return it with a fresh registry."""
     if "pipe_func.pipeline" in sys.modules:
         del sys.modules["pipe_func.pipeline"]
     return importlib.import_module("pipe_func.pipeline")
 
 
-def test_register_tool_should_store_metadata_and_annotations_when_parameter_is_pydantic_model():
+def test_register_tool_should_store_metadata_and_annotations_when_parameter_is_pydantic_model() -> (
+    None
+):
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -45,7 +48,9 @@ def test_register_tool_should_store_metadata_and_annotations_when_parameter_is_p
     assert entry["return_type"] is bool
 
 
-def test_register_tool_should_store_metadata_when_function_has_data_and_options_parameters():
+def test_register_tool_should_store_metadata_when_function_has_data_and_options_parameters() -> (
+    None
+):
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -63,7 +68,7 @@ def test_register_tool_should_store_metadata_when_function_has_data_and_options_
     assert entry["params"][1]["annotation"] is ToolOptions
 
 
-def test_register_tool_should_raise_when_options_parameter_has_no_default():
+def test_register_tool_should_raise_when_options_parameter_has_no_default() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -77,7 +82,9 @@ def test_register_tool_should_raise_when_options_parameter_has_no_default():
     assert "must have a default" in str(exc.value)
 
 
-def test_register_tool_should_raise_when_function_has_more_than_two_parameters():
+def test_register_tool_should_raise_when_function_has_more_than_two_parameters() -> (
+    None
+):
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -90,10 +97,13 @@ def test_register_tool_should_raise_when_function_has_more_than_two_parameters()
     assert "at most two parameters" in str(exc.value)
 
 
-def test_register_tool_should_raise_when_parameter_missing_annotation():
+def test_register_tool_should_raise_when_parameter_missing_annotation() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
+    # Intentionally left unannotated: this fixture exercises register_tool's
+    # runtime check for missing type annotations, so typing `x` would defeat
+    # the test's purpose.
     def no_annot(x):
         return x
 
@@ -103,7 +113,7 @@ def test_register_tool_should_raise_when_parameter_missing_annotation():
     assert "must have a type annotation" in str(exc.value)
 
 
-def test_register_tool_should_raise_when_parameter_is_not_pydantic_model():
+def test_register_tool_should_raise_when_parameter_is_not_pydantic_model() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -116,7 +126,7 @@ def test_register_tool_should_raise_when_parameter_is_not_pydantic_model():
     assert "pydantic BaseModel" in str(exc.value)
 
 
-def test_pipe_func_with_name_arg_should_register_under_explicit_name():
+def test_pipe_func_with_name_arg_should_register_under_explicit_name() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -132,7 +142,7 @@ def test_pipe_func_with_name_arg_should_register_under_explicit_name():
     assert entry["description"] == "desc"
 
 
-def test_pipe_func_decorator_without_args_should_register():
+def test_pipe_func_decorator_without_args_should_register() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -146,7 +156,7 @@ def test_pipe_func_decorator_without_args_should_register():
     assert mod._TOOL_REGISTRY["bar"]["func"] is bar
 
 
-def test_register_tool_should_raise_on_duplicate_registration():
+def test_register_tool_should_raise_on_duplicate_registration() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -164,7 +174,9 @@ def test_register_tool_should_raise_on_duplicate_registration():
     assert "already registered" in str(exc.value)
 
 
-def test_list_functions_should_return_names_and_descriptions_when_registered_on_instance():
+def test_list_functions_should_return_names_and_descriptions_when_registered_on_instance() -> (
+    None
+):
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -185,7 +197,7 @@ def test_list_functions_should_return_names_and_descriptions_when_registered_on_
     ]
 
 
-def test_list_functions_should_include_descriptions_from_registry_when_loaded():
+def test_list_functions_should_include_descriptions_from_registry_when_loaded() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -200,7 +212,7 @@ def test_list_functions_should_include_descriptions_from_registry_when_loaded():
     assert {"name": "add", "description": "adds numbers"} in p.list_functions()
 
 
-def test_get_function_schemas_should_return_tool_definition_when_name_given():
+def test_get_function_schemas_should_return_tool_definition_when_name_given() -> None:
     # Arrange
     class AddInput(BaseModel):
         a: int
@@ -233,7 +245,7 @@ def test_get_function_schemas_should_return_tool_definition_when_name_given():
     assert set(schema["returns"]["properties"]) == {"result"}
 
 
-def test_get_function_schemas_should_mark_options_optional_when_present():
+def test_get_function_schemas_should_mark_options_optional_when_present() -> None:
     # Arrange
     class Data(BaseModel):
         x: int
@@ -256,7 +268,7 @@ def test_get_function_schemas_should_mark_options_optional_when_present():
     assert schema["input_schema"]["required"] == ["data"]
 
 
-def test_get_function_schemas_should_return_all_when_no_names_given():
+def test_get_function_schemas_should_return_all_when_no_names_given() -> None:
     # Arrange
     class Data(BaseModel):
         x: int
@@ -279,7 +291,7 @@ def test_get_function_schemas_should_return_all_when_no_names_given():
     assert [s["name"] for s in schemas] == ["one", "two"]
 
 
-def test_get_function_schemas_should_raise_when_name_not_registered():
+def test_get_function_schemas_should_raise_when_name_not_registered() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -289,7 +301,9 @@ def test_get_function_schemas_should_raise_when_name_not_registered():
     assert "No pipe function registered" in str(exc.value)
 
 
-def test_register_function_on_pipeline_instance_should_add_tool_and_prevent_duplicates():
+def test_register_function_on_pipeline_instance_should_add_tool_and_prevent_duplicates() -> (
+    None
+):
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -309,7 +323,7 @@ def test_register_function_on_pipeline_instance_should_add_tool_and_prevent_dupl
         p.register_function(fn)
 
 
-def test_register_function_should_raise_when_parameter_is_not_pydantic_model():
+def test_register_function_should_raise_when_parameter_is_not_pydantic_model() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -351,7 +365,7 @@ def _create_math_pipeline() -> pipeline.Pipeline:
     return p
 
 
-def test_run_should_chain_functions_when_pipe_string_has_no_options():
+def test_run_should_chain_functions_when_pipe_string_has_no_options() -> None:
     # Arrange
     p = _create_math_pipeline()
 
@@ -362,7 +376,7 @@ def test_run_should_chain_functions_when_pipe_string_has_no_options():
     assert result == "3"
 
 
-def test_run_should_pass_options_when_segment_has_object_literal():
+def test_run_should_pass_options_when_segment_has_object_literal() -> None:
     # Arrange
     p = _create_math_pipeline()
 
@@ -373,7 +387,7 @@ def test_run_should_pass_options_when_segment_has_object_literal():
     assert result == "the result is 3"
 
 
-def test_run_should_generate_data_when_first_segment_is_a_source_function():
+def test_run_should_generate_data_when_first_segment_is_a_source_function() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -393,7 +407,9 @@ def test_run_should_generate_data_when_first_segment_is_a_source_function():
     assert result == AddResult(result=3)
 
 
-def test_run_should_pass_options_to_source_function_when_first_segment_has_literal():
+def test_run_should_pass_options_to_source_function_when_first_segment_has_literal() -> (
+    None
+):
     # Arrange
     class SeedOptions(BaseModel):
         seed: int = 0
@@ -419,7 +435,7 @@ def test_run_should_pass_options_to_source_function_when_first_segment_has_liter
     assert result == AddResult(result=11)
 
 
-def test_run_should_use_parameter_default_when_options_omitted():
+def test_run_should_use_parameter_default_when_options_omitted() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -443,7 +459,7 @@ def test_run_should_use_parameter_default_when_options_omitted():
     assert result == "the result is 3"
 
 
-def test_run_should_raise_when_function_is_not_registered():
+def test_run_should_raise_when_function_is_not_registered() -> None:
     # Arrange
     p = _create_math_pipeline()
 
@@ -453,7 +469,9 @@ def test_run_should_raise_when_function_is_not_registered():
     assert "No pipe function registered" in str(exc.value)
 
 
-def test_run_should_raise_when_options_passed_to_function_without_options_param():
+def test_run_should_raise_when_options_passed_to_function_without_options_param() -> (
+    None
+):
     # Arrange
     p = _create_math_pipeline()
 
@@ -463,7 +481,7 @@ def test_run_should_raise_when_options_passed_to_function_without_options_param(
     assert "does not accept options" in str(exc.value)
 
 
-def test_register_function_should_raise_when_function_has_no_name():
+def test_register_function_should_raise_when_function_has_no_name() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
     # create a callable without a __name__ attribute (partial has no __name__)
@@ -502,7 +520,7 @@ def _create_control_flow_pipeline() -> tuple[pipeline.Pipeline, list[str]]:
     return p, calls
 
 
-def test_run_should_run_right_side_when_and_left_side_succeeds():
+def test_run_should_run_right_side_when_and_left_side_succeeds() -> None:
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
@@ -514,7 +532,7 @@ def test_run_should_run_right_side_when_and_left_side_succeeds():
     assert result == Name(name="other")
 
 
-def test_run_should_skip_right_side_and_propagate_when_and_left_side_fails():
+def test_run_should_skip_right_side_and_propagate_when_and_left_side_fails() -> None:
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
@@ -525,7 +543,7 @@ def test_run_should_skip_right_side_and_propagate_when_and_left_side_fails():
     assert calls == ["boom"]
 
 
-def test_run_should_skip_right_side_when_or_left_side_succeeds():
+def test_run_should_skip_right_side_when_or_left_side_succeeds() -> None:
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
@@ -537,7 +555,7 @@ def test_run_should_skip_right_side_when_or_left_side_succeeds():
     assert result == Name(name="ok")
 
 
-def test_run_should_run_right_side_when_or_left_side_fails():
+def test_run_should_run_right_side_when_or_left_side_fails() -> None:
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
@@ -549,7 +567,9 @@ def test_run_should_run_right_side_when_or_left_side_fails():
     assert result == Name(name="other")
 
 
-def test_run_should_log_absorbed_failure_when_or_takes_the_fallback(caplog):
+def test_run_should_log_absorbed_failure_when_or_takes_the_fallback(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     # Arrange
     p, _ = _create_control_flow_pipeline()
 
@@ -562,7 +582,7 @@ def test_run_should_log_absorbed_failure_when_or_takes_the_fallback(caplog):
     assert "stage exploded" in caplog.text
 
 
-def test_run_should_propagate_when_both_sides_of_or_fail():
+def test_run_should_propagate_when_both_sides_of_or_fail() -> None:
     # Arrange
     p, _ = _create_control_flow_pipeline()
 
@@ -571,7 +591,9 @@ def test_run_should_propagate_when_both_sides_of_or_fail():
         p.run("boom || boom")
 
 
-def test_run_should_continue_and_return_last_value_when_semicolon_left_side_fails():
+def test_run_should_continue_and_return_last_value_when_semicolon_left_side_fails() -> (
+    None
+):
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
@@ -583,7 +605,9 @@ def test_run_should_continue_and_return_last_value_when_semicolon_left_side_fail
     assert result == Name(name="other")
 
 
-def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(caplog):
+def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     # Arrange
     p, _ = _create_control_flow_pipeline()
 
@@ -595,7 +619,7 @@ def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(caplog)
     assert "stage exploded" in caplog.text
 
 
-def test_run_should_propagate_when_semicolon_last_pipe_fails():
+def test_run_should_propagate_when_semicolon_last_pipe_fails() -> None:
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
@@ -606,7 +630,7 @@ def test_run_should_propagate_when_semicolon_last_pipe_fails():
     assert calls == ["ok", "boom"]
 
 
-def test_run_should_not_flow_data_across_control_operators():
+def test_run_should_not_flow_data_across_control_operators() -> None:
     # Arrange
     p, _ = _create_control_flow_pipeline()
 
@@ -619,7 +643,7 @@ def test_run_should_not_flow_data_across_control_operators():
     assert result == Name(name="other")
 
 
-def test_run_should_fail_whole_chain_when_a_middle_pipe_stage_raises():
+def test_run_should_fail_whole_chain_when_a_middle_pipe_stage_raises() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
     reached = []

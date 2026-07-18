@@ -38,11 +38,12 @@ from pydantic import BaseModel, Field
 
 from dotenv import load_dotenv
 
-from copilot import CopilotClient, ToolInvocation, ToolSet, define_tool
+from copilot import CopilotClient, Tool, ToolInvocation, ToolSet, define_tool
 from copilot.session import PermissionHandler
 from copilot.session_events import (
     AssistantMessageData,
     AssistantUsageData,
+    SessionEvent,
     ToolExecutionStartData,
 )
 
@@ -351,7 +352,7 @@ REGISTRY = {tool.name: tool for tool in STAGE_TOOLS}
 # analog of the pipeline port's `search_tools` / `run_pipeline`.
 
 
-def _tool_schema(tool) -> dict:
+def _tool_schema(tool: Tool) -> dict:
     return {
         "name": tool.name,
         "description": tool.description,
@@ -442,7 +443,7 @@ async def main() -> None:
     input_tokens = output_tokens = tool_calls = 0
     final_answer = ""
 
-    def on_event(event) -> None:
+    def on_event(event: SessionEvent) -> None:
         nonlocal input_tokens, output_tokens, tool_calls, final_answer
         match event.data:
             case ToolExecutionStartData() as data_:

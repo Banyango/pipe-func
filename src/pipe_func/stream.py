@@ -35,7 +35,7 @@ class Stream(Generic[T]):
     which lets generic operators validate and coerce against real fields.
     """
 
-    def __init__(self, source: Iterable[T], element_type: type[T]):
+    def __init__(self, source: Iterable[T], element_type: type[T]) -> None:
         self._it: Iterator[T] = iter(source)
         self.element_type: type[T] = element_type
 

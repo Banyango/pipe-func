@@ -1,4 +1,5 @@
-from typing import List
+import types
+from typing import Iterator, List
 
 import pytest
 from pydantic import BaseModel
@@ -26,7 +27,7 @@ def _make_users(names: List[str]) -> List[User]:
 def _users_stream(names: List[str], counter: List[int] | None = None) -> Stream[User]:
     """Build a Stream[User] that optionally records how many items were pulled."""
 
-    def _gen():
+    def _gen() -> Iterator[User]:
         for user in _make_users(names):
             if counter is not None:
                 counter.append(1)
@@ -51,7 +52,7 @@ def _create_user_pipeline(
 # --- Stream type ------------------------------------------------------------
 
 
-def test_stream_should_not_consume_source_when_not_iterated():
+def test_stream_should_not_consume_source_when_not_iterated() -> None:
     # Arrange
     counter: List[int] = []
     stream = _users_stream(["a", "b", "c"], counter)
@@ -63,7 +64,7 @@ def test_stream_should_not_consume_source_when_not_iterated():
     assert counter == []
 
 
-def test_stream_should_carry_element_type_when_constructed():
+def test_stream_should_carry_element_type_when_constructed() -> None:
     # Arrange / Act
     stream = _users_stream(["a"])
 
@@ -74,7 +75,9 @@ def test_stream_should_carry_element_type_when_constructed():
 # --- Signature validation ---------------------------------------------------
 
 
-def test_extract_signature_should_flag_stream_param_when_annotated_with_stream():
+def test_extract_signature_should_flag_stream_param_when_annotated_with_stream() -> (
+    None
+):
     # Arrange
     def op(data: Stream[User]) -> Stream[User]:
         return data
@@ -88,7 +91,9 @@ def test_extract_signature_should_flag_stream_param_when_annotated_with_stream()
     assert is_stream_annotation(return_type)
 
 
-def test_extract_signature_should_leave_element_type_none_when_stream_is_generic():
+def test_extract_signature_should_leave_element_type_none_when_stream_is_generic() -> (
+    None
+):
     # Arrange
     from pipe_func.stream import T
 
@@ -103,7 +108,7 @@ def test_extract_signature_should_leave_element_type_none_when_stream_is_generic
     assert params[0]["element_type"] is None
 
 
-def test_stream_element_type_should_return_none_when_not_a_model():
+def test_stream_element_type_should_return_none_when_not_a_model() -> None:
     # Arrange / Act / Assert
     assert stream_element_type(Stream[User]) is User
     assert stream_element_type(User) is None
@@ -112,7 +117,7 @@ def test_stream_element_type_should_return_none_when_not_a_model():
 # --- Decorators -------------------------------------------------------------
 
 
-def test_stream_source_should_raise_when_return_is_not_a_stream():
+def test_stream_source_should_raise_when_return_is_not_a_stream() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -125,7 +130,7 @@ def test_stream_source_should_raise_when_return_is_not_a_stream():
     assert "must return a Stream" in str(exc.value)
 
 
-def test_stream_op_should_raise_when_first_param_is_not_a_stream():
+def test_stream_op_should_raise_when_first_param_is_not_a_stream() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -138,7 +143,7 @@ def test_stream_op_should_raise_when_first_param_is_not_a_stream():
     assert "must take a Stream" in str(exc.value)
 
 
-def test_stream_source_should_register_when_return_is_a_stream():
+def test_stream_source_should_register_when_return_is_a_stream() -> None:
     # Arrange
     mod = _reload_pipeline_module()
 
@@ -154,7 +159,7 @@ def test_stream_source_should_register_when_return_is_a_stream():
 # --- End to end -------------------------------------------------------------
 
 
-def test_run_should_paginate_and_filter_when_streaming_users():
+def test_run_should_paginate_and_filter_when_streaming_users() -> None:
     # Arrange - Tim appears on both pages; only the page-2 Tim should survive
     names = ["Tim", "Ann", "Bob", "Tim", "Cat", "Dan"]
     p = _create_user_pipeline(names)
@@ -166,7 +171,7 @@ def test_run_should_paginate_and_filter_when_streaming_users():
     assert result == [User(name="Tim", age=3)]
 
 
-def test_run_should_return_lazy_stream_when_pipe_ends_on_a_stream():
+def test_run_should_return_lazy_stream_when_pipe_ends_on_a_stream() -> None:
     # Arrange
     p = _create_user_pipeline(["a", "b"])
 
@@ -178,7 +183,7 @@ def test_run_should_return_lazy_stream_when_pipe_ends_on_a_stream():
     assert [u.name for u in result] == ["a"]
 
 
-def test_run_should_only_pull_needed_items_when_paginating_lazily():
+def test_run_should_only_pull_needed_items_when_paginating_lazily() -> None:
     # Arrange
     counter: List[int] = []
     p = _create_user_pipeline([str(i) for i in range(100)], counter)
@@ -194,7 +199,7 @@ def test_run_should_only_pull_needed_items_when_paginating_lazily():
 # --- filter validation ------------------------------------------------------
 
 
-def test_filter_should_raise_when_predicate_field_not_on_element_type():
+def test_filter_should_raise_when_predicate_field_not_on_element_type() -> None:
     # Arrange
     stream = _users_stream(["a"])
 
@@ -204,7 +209,7 @@ def test_filter_should_raise_when_predicate_field_not_on_element_type():
     assert "nope" in str(exc.value)
 
 
-def test_filter_should_coerce_predicate_value_when_field_is_typed():
+def test_filter_should_coerce_predicate_value_when_field_is_typed() -> None:
     # Arrange - age is an int; the parsed literal `{age:2}` is an int too
     p = _create_user_pipeline(["a", "b", "c", "d"])
 
@@ -218,7 +223,7 @@ def test_filter_should_coerce_predicate_value_when_field_is_typed():
 # --- schema -----------------------------------------------------------------
 
 
-def test_get_function_schemas_should_emit_array_schema_when_param_is_a_stream():
+def test_get_function_schemas_should_emit_array_schema_when_param_is_a_stream() -> None:
     # Arrange
     p = _create_user_pipeline(["a"])
 
@@ -233,7 +238,7 @@ def test_get_function_schemas_should_emit_array_schema_when_param_is_a_stream():
 # --- mismatch errors --------------------------------------------------------
 
 
-def test_run_should_raise_when_stream_stage_receives_single_item():
+def test_run_should_raise_when_stream_stage_receives_single_item() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -249,7 +254,7 @@ def test_run_should_raise_when_stream_stage_receives_single_item():
     assert "expects a stream" in str(exc.value)
 
 
-def test_run_should_raise_when_single_stage_receives_stream():
+def test_run_should_raise_when_single_stage_receives_stream() -> None:
     # Arrange
     p = _create_user_pipeline(["a"])
 
@@ -264,7 +269,7 @@ def test_run_should_raise_when_single_stage_receives_stream():
     assert "expects a single item" in str(exc.value)
 
 
-def _reload_pipeline_module():
+def _reload_pipeline_module() -> types.ModuleType:
     """Reload the pipeline module with a fresh registry (mirrors test_pipeline)."""
     import importlib
     import sys

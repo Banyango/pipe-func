@@ -9,7 +9,16 @@ initialization and exposes registered tools via `get_tools()`.
 import inspect
 import logging
 
-from typing import Any, Callable, Dict, List, Optional, TypeVar, get_type_hints
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    TypeVar,
+    get_type_hints,
+)
 
 from pydantic import BaseModel
 
@@ -126,7 +135,12 @@ def register_tool(
     return func
 
 
-def pipe_func(_func=None, *, name=None, description=None):
+def pipe_func(
+    _func: Callable[..., Any] | None = None,
+    *,
+    name: str | None = None,
+    description: str | None = None,
+) -> Callable[..., Any]:
     """Decorator to register a function as a pipeline function.
 
     Can be used as either:
@@ -141,7 +155,7 @@ def pipe_func(_func=None, *, name=None, description=None):
     """
     if _func is None:
         # decorator called with arguments
-        def _inner(f):
+        def _inner(f: Callable[..., Any]) -> Callable[..., Any]:
             return register_tool(f, name=name, description=description)
 
         return _inner
@@ -157,7 +171,9 @@ def _resolved_hints(func: Callable[..., Any]) -> Dict[str, Any]:
         return getattr(func, "__annotations__", {}) or {}
 
 
-def _make_stream_decorator(assert_shape: Callable[[Callable[..., Any]], None]):
+def _make_stream_decorator(
+    assert_shape: Callable[[Callable[..., Any]], None],
+) -> Callable[..., Any]:
     """Build a registering decorator that first asserts a stream-stage shape.
 
     Registration and execution are driven purely by annotations, so these
@@ -165,8 +181,13 @@ def _make_stream_decorator(assert_shape: Callable[[Callable[..., Any]], None]):
     tagged as a stream stage but doesn't have the matching signature.
     """
 
-    def decorator(_func=None, *, name=None, description=None):
-        def _inner(f):
+    def decorator(
+        _func: Callable[..., Any] | None = None,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+    ) -> Callable[..., Any]:
+        def _inner(f: Callable[..., Any]) -> Callable[..., Any]:
             assert_shape(f)
             return register_tool(f, name=name, description=description)
 
@@ -238,7 +259,7 @@ class Pipeline:
         _return_types (dict): mapping name -> return annotation (or None)
     """
 
-    def __init__(self, load_registry=True):
+    def __init__(self, load_registry: bool = True) -> None:
         self.functions = []
         self._pipe_funcs = {}
         self._pipe_func_params = {}
@@ -254,7 +275,12 @@ class Pipeline:
                 self._return_types[name] = meta["return_type"]
             self.functions = list(self._pipe_funcs.values())
 
-    def register_function(self, func, name=None, description=None):
+    def register_function(
+        self,
+        func: Callable[..., Any],
+        name: str | None = None,
+        description: str | None = None,
+    ) -> None:
         """Register a function directly on this Pipeline instance.
 
         This keeps compatibility with the previous simple API while also
@@ -275,11 +301,11 @@ class Pipeline:
         self._return_types[name] = return_type
         self.functions.append(func)
 
-    def get_pipe_funcs(self):
+    def get_pipe_funcs(self) -> dict[str, Callable[..., Any]]:
         """Return a mapping of registered tool names to callables."""
         return dict(self._pipe_funcs)
 
-    def list_functions(self):
+    def list_functions(self) -> list[dict[str, Any]]:
         """Return a list of registered functions as name/description pairs.
 
         Returns:
@@ -291,7 +317,9 @@ class Pipeline:
             for name in self._pipe_funcs
         ]
 
-    def get_function_schemas(self, names=None) -> List[Dict[str, Any]]:
+    def get_function_schemas(
+        self, names: str | Iterable[str] | None = None
+    ) -> List[Dict[str, Any]]:
         """Return LLM tool-call schemas for one or more registered functions.
 
         Each entry is an Anthropic-style tool definition: ``name``,

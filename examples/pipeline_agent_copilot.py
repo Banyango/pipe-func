@@ -27,6 +27,8 @@ import json
 import os
 import sys
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 from dotenv import load_dotenv
@@ -36,6 +38,7 @@ from copilot.session import PermissionHandler
 from copilot.session_events import (
     AssistantMessageData,
     AssistantUsageData,
+    SessionEvent,
     ToolExecutionStartData,
 )
 
@@ -58,7 +61,7 @@ INLINE_SCHEMAS = True
 # --- Serialize whatever a pipe expression produces into JSON-friendly data ---
 
 
-def _serialize(value):
+def _serialize(value: Any) -> Any:
     if isinstance(value, Stream):
         return [_serialize(item) for item in value]
     if isinstance(value, BaseModel):
@@ -180,7 +183,7 @@ async def main() -> None:
     input_tokens = output_tokens = tool_calls = 0
     final_answer = ""
 
-    def on_event(event) -> None:
+    def on_event(event: SessionEvent) -> None:
         nonlocal input_tokens, output_tokens, tool_calls, final_answer
         match event.data:
             case ToolExecutionStartData() as data:

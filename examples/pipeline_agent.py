@@ -24,6 +24,8 @@ import json
 import os
 import sys
 
+from typing import Any
+
 from pydantic import BaseModel
 
 from dotenv import load_dotenv
@@ -112,7 +114,7 @@ PIPELINE = build_pipeline()
 # --- Serialize whatever a pipe expression produces into JSON-friendly data ---
 
 
-def _serialize(value):
+def _serialize(value: Any) -> Any:
     if isinstance(value, Stream):
         return [_serialize(item) for item in value]
     if isinstance(value, BaseModel):

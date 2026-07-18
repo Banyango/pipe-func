@@ -11,6 +11,7 @@ answer multi-hop relational queries as a single pipe expression, e.g.
 """
 
 from itertools import islice
+from typing import Callable, Iterator
 
 from pydantic import BaseModel, create_model
 
@@ -138,7 +139,7 @@ _RIGHT_ALIASES: dict[str, str] = {
 # --- sources ----------------------------------------------------------------
 
 
-def _source(name: str):
+def _source(name: str) -> Callable[[], Stream]:
     rows, model = MODEL_TABLES[name]
 
     def gen() -> Stream:
@@ -232,7 +233,7 @@ def where_gt(data: Stream[T], options: CompareOptions = CompareOptions()) -> Str
     """Keep items where the given field is greater than value."""
     _check_field(data.element_type, options.field)
 
-    def _gen():
+    def _gen() -> Iterator[T]:
         for item in data:
             if getattr(item, options.field) > options.value:
                 yield item
@@ -244,7 +245,7 @@ def where_lt(data: Stream[T], options: CompareOptions = CompareOptions()) -> Str
     """Keep items where the given field is less than value."""
     _check_field(data.element_type, options.field)
 
-    def _gen():
+    def _gen() -> Iterator[T]:
         for item in data:
             if getattr(item, options.field) < options.value:
                 yield item
@@ -258,7 +259,7 @@ def distinct(
     """Keep the first item for each distinct value of a field."""
     _check_field(data.element_type, options.field)
 
-    def _gen():
+    def _gen() -> Iterator[T]:
         seen = set()
         for item in data:
             key = getattr(item, options.field)
@@ -295,7 +296,7 @@ def join(data: Stream[T], options: JoinOptions = JoinOptions()) -> Stream:
     for row in right_rows:
         index.setdefault(getattr(row, options.right_on), []).append(row)
 
-    def _gen():
+    def _gen() -> Iterator[BaseModel]:
         for left in data:
             key = getattr(left, options.left_on)
             for right in index.get(key, []):

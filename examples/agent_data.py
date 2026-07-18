@@ -29,6 +29,8 @@ except the join key itself):
     QuizAttempt(user_id, quiz_id, score)           # user <-> quiz
 """
 
+from typing import Any
+
 USERS = [
     {"user_id": 1, "name": "Ada", "age": 30},
     {"user_id": 2, "name": "Ben", "age": 22},
@@ -170,7 +172,7 @@ def _check_field(rows: list[dict], field: str) -> None:
         raise ValueError(f"'{field}' is not a field (valid: {sorted(rows[0])})")
 
 
-def rows_filter(rows: list[dict], field: str, value) -> list[dict]:
+def rows_filter(rows: list[dict], field: str, value: Any) -> list[dict]:
     """Keep rows where str(row[field]) == str(value) (equality, type-agnostic)."""
     _check_field(rows, field)
     return [row for row in rows if str(row[field]) == str(value)]

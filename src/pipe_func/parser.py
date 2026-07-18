@@ -33,7 +33,7 @@ from .tokenizer import Tokenizer
 class Parser:
     """Precedence-climbing parser over the alternating token stream."""
 
-    def __init__(self, tokenizer: Tokenizer):
+    def __init__(self, tokenizer: Tokenizer) -> None:
         self._tokenizer = tokenizer
         self._tokens: List[Tuple[str, str]] = []
         self._source = ""

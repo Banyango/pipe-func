@@ -10,10 +10,11 @@ pipeline.
 """
 
 from itertools import islice
-from typing import Any, Dict
+from typing import Any, Dict, Iterator
 
 from pydantic import BaseModel, ConfigDict
 
+from .pipeline import Pipeline
 from .stream import Stream, T
 
 
@@ -36,7 +37,7 @@ def paginate(
 
     # islice skips the earlier pages and stops once the page is filled without
     # pulling the item just past it, so pagination stays maximally lazy.
-    def _gen():
+    def _gen() -> Iterator[T]:
         yield from islice(data, start, end)
 
     return Stream(_gen(), data.element_type)
@@ -66,7 +67,7 @@ def filter_stream(
             f"(valid fields: {sorted(valid_fields)})"
         )
 
-    def _gen():
+    def _gen() -> Iterator[T]:
         for item in data:
             if all(getattr(item, key) == value for key, value in predicates.items()):
                 yield item
@@ -74,7 +75,7 @@ def filter_stream(
     return Stream(_gen(), element_type)
 
 
-def register_stream_builtins(pipeline) -> None:
+def register_stream_builtins(pipeline: Pipeline) -> None:
     """Register the built-in ``paginate`` and ``filter`` operators on a pipeline."""
     pipeline.register_function(
         paginate, name="paginate", description="Yield a single page of a stream."

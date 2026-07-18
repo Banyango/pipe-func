@@ -1,5 +1,8 @@
 # AGENTS.md
 
+## Verification
+
+run `make format && make lint && make test` to verify code formatting, linting, and tests pass.
 
 ## Testing
 
