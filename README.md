@@ -1,6 +1,6 @@
 <p align="center">
   <picture>
-    <img src="assets/logo.svg" width="256" alt="Pipe-func">
+    <img src="assets/logo.svg" width="128" alt="Pipe-func">
   </picture>
 </p>
 
