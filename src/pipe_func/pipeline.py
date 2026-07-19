@@ -371,7 +371,7 @@ class Pipeline:
             )
         return schemas
 
-    def run(self, pipe_str: str) -> Any:
+    async def run(self, pipe_str: str) -> Any:
         """Run a unix-pipe-style expression against the registered functions.
 
         Examples:
@@ -416,19 +416,31 @@ class Pipeline:
                 unregistered function, or passes options to a function that
                 doesn't accept them.
         """
-        return self._eval(self._parser.parse(pipe_str))
+        return await self._eval(self._parser.parse(pipe_str))
 
-    def _eval(self, node: Node) -> Any:
+    def serialize(self, value: Any) -> Any:
+        """Serialize results of a pipeline.
+
+        Args:
+            value (Any): The value to serialize.
+        """
+        if isinstance(value, Stream):
+            return [self.serialize(item) for item in value]
+        if isinstance(value, BaseModel):
+            return value.model_dump()
+        return value
+
+    async def _eval(self, node: Node) -> Any:
         """Evaluate one AST node."""
         if isinstance(node, Pipe):
-            return self._eval_pipe(node)
+            return await self._eval_pipe(node)
         if isinstance(node, AndOr):
-            return self._eval_and_or(node)
+            return await self._eval_and_or(node)
         if isinstance(node, Sequence):
-            return self._eval_seq(node)
+            return await self._eval_seq(node)
         raise TypeError(f"Unknown pipe expression node: {node!r}")
 
-    def _eval_pipe(self, node: Pipe) -> Any:
+    async def _eval_pipe(self, node: Pipe) -> Any:
         """Run a `|` chain, threading each stage's output into the next.
 
         The chain fails as a unit: a raising stage leaves no model to hand
@@ -449,27 +461,27 @@ class Pipeline:
                 raise ValueError(
                     "An object literal may only start a pipe, not follow a '|'"
                 )
-            result = self._invoke(stage.name, current_data, stage.options)
+            result = await self._invoke(stage.name, current_data, stage.options)
             current_data = (
                 result.model_dump() if isinstance(result, BaseModel) else result
             )
 
         return result
 
-    def _eval_and_or(self, node: AndOr) -> Any:
+    async def _eval_and_or(self, node: AndOr) -> Any:
         """Run `a && b` / `a || b`, branching on whether the left side raised."""
         try:
-            left = self._eval(node.left)
+            left = await self._eval(node.left)
         except Exception as exc:
             if node.op == "&&":
                 # `false && b` still exits non-zero: the guard doesn't swallow.
                 raise
             logger.warning("pipe failed, taking '||' fallback: %s", exc)
-            return self._eval(node.right)
+            return await self._eval(node.right)
 
-        return self._eval(node.right) if node.op == "&&" else left
+        return await self._eval(node.right) if node.op == "&&" else left
 
-    def _eval_seq(self, node: Sequence) -> Any:
+    async def _eval_seq(self, node: Sequence) -> Any:
         """Run `a ; b`, returning a list of every pipe's result.
 
         Unlike `&&`/`||`, `;` runs each pipe independently and surfaces them
@@ -481,13 +493,13 @@ class Pipeline:
         results: List[Any] = []
         for item in node.nodes:
             try:
-                results.append(self._eval(item))
+                results.append(await self._eval(item))
             except Exception as exc:
                 logger.warning("pipe failed, continuing past ';': %s", exc)
                 results.append(exc)
         return results
 
-    def _invoke(
+    async def _invoke(
         self,
         name: str,
         data: Optional[Dict[str, Any]],
@@ -498,6 +510,15 @@ class Pipeline:
         `data` is the upstream data dict (or None for a source function with
         no input). It is validated into the function's first parameter model;
         a function with no parameters is treated as a data generator.
+
+        A stage may be a plain function or an `async def`; its result is only
+        awaited when it's actually awaitable, so both kinds run through the
+        same call. A sync stage runs directly on the event loop, though — it
+        is not offloaded to a thread — so blocking work (network calls, file
+        I/O, `time.sleep`) inside a sync stage stalls every other coroutine
+        until it returns. Give any stage that blocks its own `async def` (and
+        `await` the underlying I/O, or wrap it with `asyncio.to_thread`)
+        rather than doing blocking work in a sync one.
         """
         if name not in self._pipe_funcs:
             raise ValueError(f"No pipe function registered with name '{name}'")
@@ -535,4 +556,7 @@ class Pipeline:
         elif options is not None:
             raise ValueError(f"Pipe function '{name}' does not accept options")
 
-        return func(*call_args)
+        result = func(*call_args)
+        if inspect.isawaitable(result):
+            result = await result
+        return result

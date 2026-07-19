@@ -21,7 +21,7 @@ pipeline threads the intermediate streams for it.
 
 Run it:
 
-    uv run --with anthropic python examples/tools_agent.py \
+    uv run --with anthropic python evals/tools_agent.py \
         "Get me the second page of users (3 per page) named Tim."
 
 Requires ANTHROPIC_API_KEY (or an `ant auth login` profile). Note this example

@@ -11,11 +11,13 @@ This module deliberately has no internal dependencies so that both
 
 from typing import (
     Any,
+    AsyncIterable,
+    AsyncIterator,
     Generic,
     Iterable,
-    Iterator,
     Optional,
     TypeVar,
+    Union,
     get_args,
     get_origin,
 )
@@ -26,6 +28,12 @@ from pydantic import BaseModel
 T = TypeVar("T", bound=BaseModel)
 
 
+async def _as_async(source: Iterable[T]) -> AsyncIterator[T]:
+    """Adapt a plain sync iterable into an async iterator."""
+    for item in source:
+        yield item
+
+
 class Stream(Generic[T]):
     """A lazy, typed sequence of pydantic models flowing through a pipe.
 
@@ -33,14 +41,25 @@ class Stream(Generic[T]):
     operators such as ``paginate`` and ``filter`` compose without materializing
     the data. ``element_type`` records the concrete model class of the items,
     which lets generic operators validate and coerce against real fields.
+
+    Iteration is async-only (``async for``): a sync source is adapted so the
+    pipeline and operators always consume streams the same way, whether the
+    underlying source is a sync iterable or an ``async def`` generator.
     """
 
-    def __init__(self, source: Iterable[T], element_type: type[T]) -> None:
-        self._it: Iterator[T] = iter(source)
+    def __init__(
+        self,
+        source: Union[Iterable[T], AsyncIterable[T]],
+        element_type: type[T],
+    ) -> None:
+        if hasattr(source, "__aiter__"):
+            self._ait: AsyncIterator[T] = source.__aiter__()
+        else:
+            self._ait = _as_async(source)
         self.element_type: type[T] = element_type
 
-    def __iter__(self) -> Iterator[T]:
-        return self._it
+    def __aiter__(self) -> AsyncIterator[T]:
+        return self._ait
 
 
 def is_stream_annotation(annotation: Any) -> bool:

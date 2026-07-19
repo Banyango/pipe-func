@@ -61,6 +61,8 @@ uv add pipe-func
 ## Quick start
 
 ```python
+import asyncio
+
 from pydantic import BaseModel
 from pipe_func.pipeline import pipe_func, Pipeline
 
@@ -79,7 +81,8 @@ class FormatOptions(BaseModel):
     type: str = "plain"
 
 
-# 2. Register functions as pipeline stages.
+# 2. Register functions as pipeline stages. Stages may be sync or `async def`
+#    — the engine awaits a stage's result only when it's awaitable.
 @pipe_func
 def add(data: AddInput) -> AddResult:
     return AddResult(result=data.a + data.b)
@@ -92,11 +95,16 @@ def format_result(data: AddResult, options: FormatOptions = FormatOptions()) -> 
     return str(data.result)
 
 
-# 3. Build a pipeline and run a pipe expression.
+# 3. Build a pipeline and run a pipe expression. `run()` is a coroutine.
 pipeline = Pipeline()
 
-pipeline.run("{a:1, b:2} | add | format")               # -> "3"
-pipeline.run("{a:1, b:2} | add | format {type:desc}")   # -> "the result is 3"
+
+async def main() -> None:
+    print(await pipeline.run("{a:1, b:2} | add | format"))              # -> "3"
+    print(await pipeline.run("{a:1, b:2} | add | format {type:desc}"))  # -> "the result is 3"
+
+
+asyncio.run(main())
 ```
 
 ---
@@ -116,9 +124,13 @@ getusers | paginate {page:2} | filter {name:Tim}
   take a stream in and return a stream out.
 
 Nothing runs until you iterate the result, so `paginate` only pulls the items
-it needs and `filter` never materializes the whole source.
+it needs and `filter` never materializes the whole source. Streams are
+iterated with `async for` — the source itself can be a plain sync iterable or
+an `async def` generator; either way the pipeline consumes it the same way.
 
 ```python
+import asyncio
+
 from pydantic import BaseModel
 from pipe_func import Pipeline, Stream, stream_source, stream_op, register_stream_builtins
 
@@ -140,12 +152,19 @@ def getusers() -> Stream[User]:
 pipeline.register_function(getusers, name="getusers")
 register_stream_builtins(pipeline)          # adds `paginate` and `filter`
 
-result = pipeline.run("getusers | paginate {page:2} | filter {name:Tim}")
-list(result)   # -> [User(name="Tim", ...), ...]  (evaluated here, lazily)
+
+async def main() -> None:
+    result = await pipeline.run("getusers | paginate {page:2} | filter {name:Tim}")
+    users = [user async for user in result]  # -> [User(name="Tim", ...), ...]  (evaluated here, lazily)
+    print(users)
+
+
+asyncio.run(main())
 ```
 
-`run()` returns the final `Stream` **without consuming it** — wrap it in
-`list(...)` (or iterate it) to pull the values.
+`run()` returns the final `Stream` **without consuming it** — iterate it with
+`async for` (or collect with `[item async for item in result]`) to pull the
+values.
 
 
 ### Built-in operators
@@ -162,8 +181,8 @@ stream:
 unknown field raises rather than silently matching nothing:
 
 ```python
-pipeline.run("getusers | filter {name:Tim}")     # ok
-pipeline.run("getusers | filter {nope:1}")        # ValueError: 'nope' not a field of User
+await pipeline.run("getusers | filter {name:Tim}")     # ok
+await pipeline.run("getusers | filter {nope:1}")        # ValueError: 'nope' not a field of User
 ```
 
 Stream stages also expose LLM tool schemas: a `Stream[M]` parameter or return
@@ -187,6 +206,17 @@ def format_result(data: AddResult, options: FormatOptions = FormatOptions()) -> 
 ```
 
 Decorated functions land in a module-level registry. A `Pipeline()` loads them all by default.
+
+### Sync vs. async stages
+
+`Pipeline.run` is a coroutine, and a stage may be a plain function or `async
+def` — its result is awaited only when it's actually awaitable, so both kinds
+run through the same call. A sync stage still runs directly on the event
+loop, though: it is **not** offloaded to a thread, so blocking work inside one
+(network calls, file I/O, `time.sleep`) stalls every other coroutine until it
+returns. Write any stage that blocks as `async def` (and `await` the
+underlying I/O, or wrap it with `asyncio.to_thread`) rather than doing
+blocking work in a sync stage.
 
 ### Directly on a Pipeline
 

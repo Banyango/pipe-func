@@ -162,11 +162,11 @@ def test_register_tool_should_raise_on_duplicate_registration() -> None:
 
     # Act
     @mod.register_tool
-    def first(data: ToolInput) -> int:
+    async def first(data: ToolInput) -> int:
         return data.value
 
     # Attempt to register another under the same name
-    def second(data: ToolInput) -> int:
+    async def second(data: ToolInput) -> int:
         return data.value * 2
 
     with pytest.raises(ValueError) as exc:
@@ -180,10 +180,10 @@ def test_list_functions_should_return_names_and_descriptions_when_registered_on_
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
-    def described(data: ToolInput) -> int:
+    async def described(data: ToolInput) -> int:
         return data.value
 
-    def undescribed(data: ToolInput) -> int:
+    async def undescribed(data: ToolInput) -> int:
         return data.value
 
     # Act
@@ -202,7 +202,7 @@ def test_list_functions_should_include_descriptions_from_registry_when_loaded() 
     mod = _reload_pipeline_module()
 
     @mod.pipe_func(description="adds numbers")
-    def add(data: ToolInput) -> ToolInput:
+    async def add(data: ToolInput) -> ToolInput:
         return data
 
     # Act
@@ -223,7 +223,7 @@ def test_get_function_schemas_should_return_tool_definition_when_name_given() ->
 
     p = pipeline.Pipeline(load_registry=False)
 
-    def add(data: AddInput) -> AddResult:
+    async def add(data: AddInput) -> AddResult:
         return AddResult(result=data.a + data.b)
 
     p.register_function(add, description="adds two numbers")
@@ -365,29 +365,34 @@ def _create_math_pipeline() -> pipeline.Pipeline:
     return p
 
 
-def test_run_should_chain_functions_when_pipe_string_has_no_options() -> None:
+@pytest.mark.asyncio
+async def test_run_should_chain_functions_when_pipe_string_has_no_options() -> None:
     # Arrange
     p = _create_math_pipeline()
 
     # Act
-    result = p.run("{a:1, b:2} | add | format")
+    result = await p.run("{a:1, b:2} | add | format")
 
     # Assert
     assert result == "3"
 
 
-def test_run_should_pass_options_when_segment_has_object_literal() -> None:
+@pytest.mark.asyncio
+async def test_run_should_pass_options_when_segment_has_object_literal() -> None:
     # Arrange
     p = _create_math_pipeline()
 
     # Act
-    result = p.run("{a:1, b:2} | add | format {type:desc}")
+    result = await p.run("{a:1, b:2} | add | format {type:desc}")
 
     # Assert
     assert result == "the result is 3"
 
 
-def test_run_should_generate_data_when_first_segment_is_a_source_function() -> None:
+@pytest.mark.asyncio
+async def test_run_should_generate_data_when_first_segment_is_a_source_function() -> (
+    None
+):
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -401,13 +406,14 @@ def test_run_should_generate_data_when_first_segment_is_a_source_function() -> N
     p.register_function(add)
 
     # Act
-    result = p.run("source | add")
+    result = await p.run("source | add")
 
     # Assert
     assert result == AddResult(result=3)
 
 
-def test_run_should_pass_options_to_source_function_when_first_segment_has_literal() -> (
+@pytest.mark.asyncio
+async def test_run_should_pass_options_to_source_function_when_first_segment_has_literal() -> (
     None
 ):
     # Arrange
@@ -429,13 +435,14 @@ def test_run_should_pass_options_to_source_function_when_first_segment_has_liter
     p.register_function(add)
 
     # Act
-    result = p.run("generate {seed:5} | add")
+    result = await p.run("generate {seed:5} | add")
 
     # Assert
     assert result == AddResult(result=11)
 
 
-def test_run_should_use_parameter_default_when_options_omitted() -> None:
+@pytest.mark.asyncio
+async def test_run_should_use_parameter_default_when_options_omitted() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -453,23 +460,25 @@ def test_run_should_use_parameter_default_when_options_omitted() -> None:
     p.register_function(format_result, name="format")
 
     # Act - no options literal, so the parameter's own default should apply
-    result = p.run("{a:1, b:2} | add | format")
+    result = await p.run("{a:1, b:2} | add | format")
 
     # Assert
     assert result == "the result is 3"
 
 
-def test_run_should_raise_when_function_is_not_registered() -> None:
+@pytest.mark.asyncio
+async def test_run_should_raise_when_function_is_not_registered() -> None:
     # Arrange
     p = _create_math_pipeline()
 
     # Act / Assert
     with pytest.raises(ValueError) as exc:
-        p.run("{a:1, b:2} | missing")
+        await p.run("{a:1, b:2} | missing")
     assert "No pipe function registered" in str(exc.value)
 
 
-def test_run_should_raise_when_options_passed_to_function_without_options_param() -> (
+@pytest.mark.asyncio
+async def test_run_should_raise_when_options_passed_to_function_without_options_param() -> (
     None
 ):
     # Arrange
@@ -477,7 +486,7 @@ def test_run_should_raise_when_options_passed_to_function_without_options_param(
 
     # Act / Assert
     with pytest.raises(ValueError) as exc:
-        p.run("{a:1, b:2} | add {factor:2} | format")
+        await p.run("{a:1, b:2} | add {factor:2} | format")
     assert "does not accept options" in str(exc.value)
 
 
@@ -520,54 +529,61 @@ def _create_control_flow_pipeline() -> tuple[pipeline.Pipeline, list[str]]:
     return p, calls
 
 
-def test_run_should_run_right_side_when_and_left_side_succeeds() -> None:
+@pytest.mark.asyncio
+async def test_run_should_run_right_side_when_and_left_side_succeeds() -> None:
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
     # Act
-    result = p.run("ok && other")
+    result = await p.run("ok && other")
 
     # Assert
     assert calls == ["ok", "other"]
     assert result == Name(name="other")
 
 
-def test_run_should_skip_right_side_and_propagate_when_and_left_side_fails() -> None:
+@pytest.mark.asyncio
+async def test_run_should_skip_right_side_and_propagate_when_and_left_side_fails() -> (
+    None
+):
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
     # Act / Assert: `&&` guards the right side but does not absorb the left's
     # failure, just as `false && b` still exits non-zero.
     with pytest.raises(RuntimeError, match="stage exploded"):
-        p.run("boom && other")
+        await p.run("boom && other")
     assert calls == ["boom"]
 
 
-def test_run_should_skip_right_side_when_or_left_side_succeeds() -> None:
+@pytest.mark.asyncio
+async def test_run_should_skip_right_side_when_or_left_side_succeeds() -> None:
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
     # Act
-    result = p.run("ok || other")
+    result = await p.run("ok || other")
 
     # Assert
     assert calls == ["ok"]
     assert result == Name(name="ok")
 
 
-def test_run_should_run_right_side_when_or_left_side_fails() -> None:
+@pytest.mark.asyncio
+async def test_run_should_run_right_side_when_or_left_side_fails() -> None:
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
     # Act
-    result = p.run("boom || other")
+    result = await p.run("boom || other")
 
     # Assert
     assert calls == ["boom", "other"]
     assert result == Name(name="other")
 
 
-def test_run_should_log_absorbed_failure_when_or_takes_the_fallback(
+@pytest.mark.asyncio
+async def test_run_should_log_absorbed_failure_when_or_takes_the_fallback(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     # Arrange
@@ -576,29 +592,31 @@ def test_run_should_log_absorbed_failure_when_or_takes_the_fallback(
     # Act: the diagnostic survives on the log the way a failed command's stderr
     # survives in a shell, even though the status is absorbed.
     with caplog.at_level(logging.WARNING, logger="pipe_func.pipeline"):
-        p.run("boom || other")
+        await p.run("boom || other")
 
     # Assert
     assert "stage exploded" in caplog.text
 
 
-def test_run_should_propagate_when_both_sides_of_or_fail() -> None:
+@pytest.mark.asyncio
+async def test_run_should_propagate_when_both_sides_of_or_fail() -> None:
     # Arrange
     p, _ = _create_control_flow_pipeline()
 
     # Act / Assert: the last pipe to run decides the outcome
     with pytest.raises(RuntimeError, match="stage exploded"):
-        p.run("boom || boom")
+        await p.run("boom || boom")
 
 
-def test_run_should_return_all_results_with_error_in_place_when_semicolon_left_side_fails() -> (
+@pytest.mark.asyncio
+async def test_run_should_return_all_results_with_error_in_place_when_semicolon_left_side_fails() -> (
     None
 ):
     # Arrange
     p, calls = _create_control_flow_pipeline()
 
     # Act
-    result = p.run("boom ; other")
+    result = await p.run("boom ; other")
 
     # Assert: both pipes run; `;` returns a list with the failing pipe's
     # exception in place of a value, followed by the successful pipe's output.
@@ -609,7 +627,8 @@ def test_run_should_return_all_results_with_error_in_place_when_semicolon_left_s
     assert result[1] == Name(name="other")
 
 
-def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(
+@pytest.mark.asyncio
+async def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     # Arrange
@@ -617,13 +636,14 @@ def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(
 
     # Act
     with caplog.at_level(logging.WARNING, logger="pipe_func.pipeline"):
-        p.run("boom ; other")
+        await p.run("boom ; other")
 
     # Assert
     assert "stage exploded" in caplog.text
 
 
-def test_run_should_capture_rather_than_propagate_when_semicolon_last_pipe_fails() -> (
+@pytest.mark.asyncio
+async def test_run_should_capture_rather_than_propagate_when_semicolon_last_pipe_fails() -> (
     None
 ):
     # Arrange
@@ -631,7 +651,7 @@ def test_run_should_capture_rather_than_propagate_when_semicolon_last_pipe_fails
 
     # Act: `;` runs every pipe and surfaces each result, so a failure in the
     # last pipe is captured in the returned list rather than propagated.
-    result = p.run("ok ; boom")
+    result = await p.run("ok ; boom")
 
     # Assert
     assert calls == ["ok", "boom"]
@@ -640,20 +660,22 @@ def test_run_should_capture_rather_than_propagate_when_semicolon_last_pipe_fails
     assert str(result[1]) == "stage exploded"
 
 
-def test_run_should_not_flow_data_across_control_operators() -> None:
+@pytest.mark.asyncio
+async def test_run_should_not_flow_data_across_control_operators() -> None:
     # Arrange
     p, _ = _create_control_flow_pipeline()
 
     # Act: `ok` produces a model, but `;` starts a fresh pipe, so `other` (a
     # source taking no data) must not receive it. If data leaked across the
     # `;`, `_invoke` would reject it with "takes no data but received input".
-    result = p.run("ok ; other")
+    result = await p.run("ok ; other")
 
     # Assert: each pipe ran on its own fresh input and both results surface.
     assert result == [Name(name="ok"), Name(name="other")]
 
 
-def test_run_should_fail_whole_chain_when_a_middle_pipe_stage_raises() -> None:
+@pytest.mark.asyncio
+async def test_run_should_fail_whole_chain_when_a_middle_pipe_stage_raises() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
     reached = []
@@ -675,5 +697,5 @@ def test_run_should_fail_whole_chain_when_a_middle_pipe_stage_raises() -> None:
     # Act / Assert: a pipe is implicitly pipefail — a raising stage leaves no
     # model to hand downstream, so nothing after it runs.
     with pytest.raises(RuntimeError, match="middle exploded"):
-        p.run("start | explode | downstream")
+        await p.run("start | explode | downstream")
     assert reached == []

@@ -5,7 +5,7 @@ captures the machine-readable `[answer]` and `[usage]` lines, grades the answer
 against the case's expected patterns, and records the run. Each pair runs
 exactly once.
 
-    uv run --group examples python tests/evals/run_evals.py
+    uv run --group evals python tests/evals/run_evals.py
 
 Options:
     --out PATH    output CSV, default tests/evals/results.csv
@@ -17,7 +17,7 @@ Options:
 
 Re-running a case that failed transiently, without redoing the whole suite:
 
-    uv run --group examples python tests/evals/run_evals.py \
+    uv run --group evals python tests/evals/run_evals.py \
         --agent pipeline --case ada_liked_course_instructors --update
 
 Both agents run with the SAME model so the only variable is pipeline vs. flat
@@ -40,8 +40,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # label -> example script, relative to the repo root
 AGENTS = {
-    "pipeline": "examples/pipeline_agent_copilot.py",
-    "tools": "examples/tools_agent_copilot.py",
+    "pipeline": "tests/evals/pipeline_agent_copilot.py",
+    "tools": "tests/evals/tools_agent_copilot.py",
 }
 
 ANSWER_RE = re.compile(r"^\[answer\] (.*)$", re.MULTILINE)
@@ -54,7 +54,7 @@ USAGE_RE = re.compile(
 def run_one(script: str, prompt: str, model: str) -> dict:
     """Invoke an agent subprocess and parse its answer + usage."""
     env = {**os.environ, "PYTHONPATH": "src", "COPILOT_MODEL": model}
-    cmd = ["uv", "run", "--group", "examples", "python", script, prompt]
+    cmd = ["uv", "run", "--group", "evals", "python", script, prompt]
 
     start = time.monotonic()
     proc = subprocess.run(

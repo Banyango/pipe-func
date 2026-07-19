@@ -14,7 +14,7 @@ three-step loop (`search_tools` names only -> `get_tool` per stage ->
 
 Run it:
 
-    PYTHONPATH=src uv run --with github-copilot-sdk python examples/pipeline_agent_copilot.py \
+    PYTHONPATH=src uv run --with github-copilot-sdk python evals/pipeline_agent_copilot.py \
         "Get me the second page of users (3 per page) named Tim."
 
 Auth comes from the Copilot CLI login (`copilot` / `gh auth login` with a Copilot

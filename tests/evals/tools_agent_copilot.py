@@ -21,7 +21,7 @@ the deferred-discovery counterpart to the pipeline's `search_tools`/
 
 Run it:
 
-    uv run --with github-copilot-sdk python examples/tools_agent_copilot.py \
+    uv run --with github-copilot-sdk python evals/tools_agent_copilot.py \
         "Get me the second page of users (3 per page) named Tim."
 
 Auth comes from the Copilot CLI login (`copilot` / `gh auth login` with a Copilot

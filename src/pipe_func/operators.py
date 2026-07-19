@@ -9,8 +9,7 @@ global registry). Call :func:`register_stream_builtins` to add them to a
 pipeline.
 """
 
-from itertools import islice
-from typing import Any, Dict, Iterator
+from typing import Any, AsyncIterator, Dict
 
 from pydantic import BaseModel, ConfigDict
 
@@ -35,12 +34,19 @@ def paginate(
     start = (options.page - 1) * options.size
     end = start + options.size
 
-    # islice skips the earlier pages and stops once the page is filled without
+    # Items before `start` are pulled and discarded (a generic stream has no
+    # random access); iteration stops as soon as the page is filled without
     # pulling the item just past it, so pagination stays maximally lazy.
-    def _gen() -> Iterator[T]:
-        yield from islice(data, start, end)
+    async def _agen() -> AsyncIterator[T]:
+        idx = 0
+        async for item in data:
+            if start <= idx < end:
+                yield item
+            idx += 1
+            if idx >= end:
+                break
 
-    return Stream(_gen(), data.element_type)
+    return Stream(_agen(), data.element_type)
 
 
 class FilterOptions(BaseModel):
@@ -67,12 +73,12 @@ def filter_stream(
             f"(valid fields: {sorted(valid_fields)})"
         )
 
-    def _gen() -> Iterator[T]:
-        for item in data:
+    async def _agen() -> AsyncIterator[T]:
+        async for item in data:
             if all(getattr(item, key) == value for key, value in predicates.items()):
                 yield item
 
-    return Stream(_gen(), element_type)
+    return Stream(_agen(), element_type)
 
 
 def register_stream_builtins(pipeline: Pipeline) -> None:

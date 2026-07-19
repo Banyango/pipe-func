@@ -43,7 +43,7 @@ with `claude-opus-4-8`. Needs the `anthropic` SDK and `ANTHROPIC_API_KEY` (or an
 `ant auth login` profile):
 
 ```bash
-PYTHONPATH=src uv run --with anthropic python examples/pipeline_agent.py \
+PYTHONPATH=src uv run --with anthropic python evals/pipeline_agent.py \
     "Get the second page of users, 3 per page, then only the ones named Tim."
 ```
 
@@ -59,7 +59,7 @@ inline; `get_tool` is dropped from the toolset and the loop collapses to two
 steps (`search_tools` → `run_pipeline`):
 
 ```bash
-PYTHONPATH=src uv run --with anthropic python examples/pipeline_agent.py \
+PYTHONPATH=src uv run --with anthropic python evals/pipeline_agent.py \
     --inline-schemas \
     "Get the second page of users, 3 per page, then only the ones named Tim."
 ```
@@ -94,7 +94,7 @@ the pipeline threads the intermediate streams. This example imports no
 `pipe_func`, so it needs no `PYTHONPATH`:
 
 ```bash
-uv run --with anthropic python examples/tools_agent.py \
+uv run --with anthropic python evals/tools_agent.py \
     "Get the second page of users, 3 per page, then only the ones named Tim."
 ```
 

@@ -15,6 +15,10 @@ from pipe_func.operators import (
 from pipe_func.stream import Stream, is_stream_annotation, stream_element_type
 
 
+async def _collect(stream: Stream) -> list:
+    return [item async for item in stream]
+
+
 class User(BaseModel):
     name: str
     age: int = 0
@@ -159,37 +163,42 @@ def test_stream_source_should_register_when_return_is_a_stream() -> None:
 # --- End to end -------------------------------------------------------------
 
 
-def test_run_should_paginate_and_filter_when_streaming_users() -> None:
+@pytest.mark.asyncio
+async def test_run_should_paginate_and_filter_when_streaming_users() -> None:
     # Arrange - Tim appears on both pages; only the page-2 Tim should survive
     names = ["Tim", "Ann", "Bob", "Tim", "Cat", "Dan"]
     p = _create_user_pipeline(names)
 
     # Act - page size 3 -> page 2 is names[3:6] = [Tim, Cat, Dan]
-    result = list(p.run("getusers | paginate {page:2, size:3} | filter {name:Tim}"))
+    stream = await p.run("getusers | paginate {page:2, size:3} | filter {name:Tim}")
+    result = await _collect(stream)
 
     # Assert
     assert result == [User(name="Tim", age=3)]
 
 
-def test_run_should_return_lazy_stream_when_pipe_ends_on_a_stream() -> None:
+@pytest.mark.asyncio
+async def test_run_should_return_lazy_stream_when_pipe_ends_on_a_stream() -> None:
     # Arrange
     p = _create_user_pipeline(["a", "b"])
 
     # Act
-    result = p.run("getusers | paginate {page:1, size:1}")
+    result = await p.run("getusers | paginate {page:1, size:1}")
 
     # Assert
     assert isinstance(result, Stream)
-    assert [u.name for u in result] == ["a"]
+    assert [u.name for u in await _collect(result)] == ["a"]
 
 
-def test_run_should_only_pull_needed_items_when_paginating_lazily() -> None:
+@pytest.mark.asyncio
+async def test_run_should_only_pull_needed_items_when_paginating_lazily() -> None:
     # Arrange
     counter: List[int] = []
     p = _create_user_pipeline([str(i) for i in range(100)], counter)
 
     # Act - first page of 2 items; must not drain the 100-item source
-    result = list(p.run("getusers | paginate {page:1, size:2}"))
+    stream = await p.run("getusers | paginate {page:1, size:2}")
+    result = await _collect(stream)
 
     # Assert
     assert [u.name for u in result] == ["0", "1"]
@@ -199,22 +208,25 @@ def test_run_should_only_pull_needed_items_when_paginating_lazily() -> None:
 # --- filter validation ------------------------------------------------------
 
 
-def test_filter_should_raise_when_predicate_field_not_on_element_type() -> None:
+@pytest.mark.asyncio
+async def test_filter_should_raise_when_predicate_field_not_on_element_type() -> None:
     # Arrange
     stream = _users_stream(["a"])
 
     # Act / Assert
     with pytest.raises(ValueError) as exc:
-        list(filter_stream(stream, FilterOptions(nope="x")))
+        await _collect(filter_stream(stream, FilterOptions(nope="x")))
     assert "nope" in str(exc.value)
 
 
-def test_filter_should_coerce_predicate_value_when_field_is_typed() -> None:
+@pytest.mark.asyncio
+async def test_filter_should_coerce_predicate_value_when_field_is_typed() -> None:
     # Arrange - age is an int; the parsed literal `{age:2}` is an int too
     p = _create_user_pipeline(["a", "b", "c", "d"])
 
     # Act
-    result = list(p.run("getusers | filter {age:2}"))
+    stream = await p.run("getusers | filter {age:2}")
+    result = await _collect(stream)
 
     # Assert
     assert result == [User(name="c", age=2)]
@@ -238,7 +250,8 @@ def test_get_function_schemas_should_emit_array_schema_when_param_is_a_stream() 
 # --- mismatch errors --------------------------------------------------------
 
 
-def test_run_should_raise_when_stream_stage_receives_single_item() -> None:
+@pytest.mark.asyncio
+async def test_run_should_raise_when_stream_stage_receives_single_item() -> None:
     # Arrange
     p = pipeline.Pipeline(load_registry=False)
 
@@ -250,11 +263,12 @@ def test_run_should_raise_when_stream_stage_receives_single_item() -> None:
 
     # Act / Assert - a single-model result flowing into a stream operator
     with pytest.raises(ValueError) as exc:
-        p.run("{name:Tim} | seed | paginate {page:1}")
+        await p.run("{name:Tim} | seed | paginate {page:1}")
     assert "expects a stream" in str(exc.value)
 
 
-def test_run_should_raise_when_single_stage_receives_stream() -> None:
+@pytest.mark.asyncio
+async def test_run_should_raise_when_single_stage_receives_stream() -> None:
     # Arrange
     p = _create_user_pipeline(["a"])
 
@@ -265,7 +279,7 @@ def test_run_should_raise_when_single_stage_receives_stream() -> None:
 
     # Act / Assert
     with pytest.raises(ValueError) as exc:
-        p.run("getusers | describe")
+        await p.run("getusers | describe")
     assert "expects a single item" in str(exc.value)
 
 

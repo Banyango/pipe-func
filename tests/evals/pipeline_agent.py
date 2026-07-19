@@ -14,7 +14,7 @@ Three tools, one pipeline:
 
 Run it:
 
-    PYTHONPATH=src uv run --with anthropic python examples/pipeline_agent.py \
+    PYTHONPATH=src uv run --with anthropic python evals/pipeline_agent.py \
         "Get me the second page of users (3 per page) named Tim."
 
 Requires ANTHROPIC_API_KEY (or an `ant auth login` profile).

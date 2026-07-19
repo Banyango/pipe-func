@@ -1,8 +1,16 @@
 [project]
 name = "pipe-func"
 version = "0.1.0"
-description = "Add your description here"
-requires-python = ">=3.12"
+description = "Optimize your agentic tool calls."
+requires-python = ">=3.12,<3.15"
+authors = [
+    { name = "Kyle Reczek", email = "kyle@banyango.com" }
+]
+maintainers = [
+    { name = "Kyle Reczek", email = "kyle@banyango.com" }
+]
+keywords = ["agentic", "Agents", "llm"]
+
 dependencies = [
     "pydantic>=2.13.4",
     "python-dotenv>=1.2.2",
@@ -14,7 +22,7 @@ dev = [
     "pytest-asyncio>=1.4.0",
     "ruff>=0.15.22",
 ]
-examples = [
+evals = [
     "anthropic>=0.116.0",
     "github-copilot-sdk>=1.0.6",
 ]
