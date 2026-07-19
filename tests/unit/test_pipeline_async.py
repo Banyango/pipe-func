@@ -3,9 +3,9 @@ from typing import AsyncIterator, List
 import pytest
 from pydantic import BaseModel
 
-from pipe_func import pipeline
-from pipe_func.operators import register_stream_builtins
-from pipe_func.stream import Stream
+from pipe_function import pipeline
+from pipe_function.operators import register_stream_builtins
+from pipe_function.stream import Stream
 
 
 class User(BaseModel):

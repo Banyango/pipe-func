@@ -15,8 +15,8 @@ from typing import Callable, Iterator
 
 from pydantic import BaseModel, create_model
 
-from pipe_func import Pipeline, Stream, register_stream_builtins
-from pipe_func.stream import T
+from pipe_function import Pipeline, Stream, register_stream_builtins
+from pipe_function.stream import T
 
 import agent_data as data
 

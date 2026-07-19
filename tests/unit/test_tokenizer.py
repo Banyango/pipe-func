@@ -1,6 +1,6 @@
 import pytest
 
-from pipe_func.tokenizer import Tokenizer
+from pipe_function.tokenizer import Tokenizer
 
 
 def _create_tokenizer() -> Tokenizer:

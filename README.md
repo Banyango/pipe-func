@@ -4,7 +4,7 @@
   </picture>
 </p>
 
-<h1 align="center">Pipe-Func</h1>
+<h1 align="center">Pipe-Function</h1>
 
 <p align="center">
   <em>Fast Tool calls using unix-like pipes</em>
@@ -22,7 +22,7 @@
 
 > Better tool calls
 
-`pipe-func` Optimize your tool calls by expressing them like a Unix pipe. Each stage is typed and validated, so you can compose them without guesswork.
+`pipe-function` Optimize your tool calls by expressing them like a Unix pipe. Each stage is typed and validated, so you can compose them without guesswork.
 
 ```
 {a:1, b:2} | add | format {type:desc}
@@ -54,7 +54,7 @@ Using the pipe function you can compose very complex tool calls into a single ex
 The project is managed with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv add pipe-func
+uv add pipe-function
 ```
 ---
 
@@ -64,7 +64,7 @@ uv add pipe-func
 import asyncio
 
 from pydantic import BaseModel
-from pipe_func.pipeline import pipe_func, Pipeline
+from pipe_function.pipeline import pipe_func, Pipeline
 
 
 # 1. Define typed models for what flows through the pipe.
@@ -132,12 +132,12 @@ an `async def` generator; either way the pipeline consumes it the same way.
 import asyncio
 
 from pydantic import BaseModel
-from pipe_func import Pipeline, Stream, stream_source, stream_op, register_stream_builtins
+from pipe_function import Pipeline, Stream, stream_source, stream_op, register_stream_builtins
 
 
 class User(BaseModel):
-    name: str
-    age: int = 0
+  name: str
+  age: int = 0
 
 
 pipeline = Pipeline(load_registry=False)
@@ -145,18 +145,18 @@ pipeline = Pipeline(load_registry=False)
 
 @stream_source
 def getusers() -> Stream[User]:
-    users = (User(name=n, age=i) for i, n in enumerate(fetch_all_users()))
-    return Stream(users, User)
+  users = (User(name=n, age=i) for i, n in enumerate(fetch_all_users()))
+  return Stream(users, User)
 
 
 pipeline.register_function(getusers, name="getusers")
-register_stream_builtins(pipeline)          # adds `paginate` and `filter`
+register_stream_builtins(pipeline)  # adds `paginate` and `filter`
 
 
 async def main() -> None:
-    result = await pipeline.run("getusers | paginate {page:2} | filter {name:Tim}")
-    users = [user async for user in result]  # -> [User(name="Tim", ...), ...]  (evaluated here, lazily)
-    print(users)
+  result = await pipeline.run("getusers | paginate {page:2} | filter {name:Tim}")
+  users = [user async for user in result]  # -> [User(name="Tim", ...), ...]  (evaluated here, lazily)
+  print(users)
 
 
 asyncio.run(main())

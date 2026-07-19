@@ -4,15 +4,15 @@ from typing import Iterator, List
 import pytest
 from pydantic import BaseModel
 
-from pipe_func import pipeline
-from pipe_func.operators import (
+from pipe_function import pipeline
+from pipe_function.operators import (
     FilterOptions,
     PaginateOptions,
     filter_stream,
     paginate,
     register_stream_builtins,
 )
-from pipe_func.stream import Stream, is_stream_annotation, stream_element_type
+from pipe_function.stream import Stream, is_stream_annotation, stream_element_type
 
 
 async def _collect(stream: Stream) -> list:
@@ -99,7 +99,7 @@ def test_extract_signature_should_leave_element_type_none_when_stream_is_generic
     None
 ):
     # Arrange
-    from pipe_func.stream import T
+    from pipe_function.stream import T
 
     def op(data: Stream[T]) -> Stream[T]:
         return data
@@ -288,6 +288,6 @@ def _reload_pipeline_module() -> types.ModuleType:
     import importlib
     import sys
 
-    if "pipe_func.pipeline" in sys.modules:
-        del sys.modules["pipe_func.pipeline"]
-    return importlib.import_module("pipe_func.pipeline")
+    if "pipe_function.pipeline" in sys.modules:
+        del sys.modules["pipe_function.pipeline"]
+    return importlib.import_module("pipe_function.pipeline")

@@ -25,7 +25,7 @@ Run it:
         "Get me the second page of users (3 per page) named Tim."
 
 Requires ANTHROPIC_API_KEY (or an `ant auth login` profile). Note this example
-does not import `pipe_func` at all, so it needs no PYTHONPATH.
+does not import `pipe_function` at all, so it needs no PYTHONPATH.
 """
 
 import json

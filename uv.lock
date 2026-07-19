@@ -225,7 +225,7 @@ wheels = [
 ]
 
 [[package]]
-name = "pipe-func"
+name = "pipe-function"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

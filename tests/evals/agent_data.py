@@ -1,6 +1,6 @@
 """Shared relational dataset + plain-Python row helpers for the example agents.
 
-Free of any `pipe_func` import so the flat `tools_agent_copilot.py` can depend on
+Free of any `pipe_function` import so the flat `tools_agent_copilot.py` can depend on
 it without pulling in the pipeline. It is the single source of truth for:
 
   * five related tables (users, courses, enrollments, tags, course_tags), and

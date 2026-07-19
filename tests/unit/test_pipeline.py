@@ -7,7 +7,7 @@ from functools import partial
 import pytest
 from pydantic import BaseModel
 
-from pipe_func import pipeline
+from pipe_function import pipeline
 
 
 class ToolInput(BaseModel):
@@ -20,9 +20,9 @@ class ToolOptions(BaseModel):
 
 def _reload_pipeline_module() -> types.ModuleType:
     """Helper to reload the pipeline module and return it with a fresh registry."""
-    if "pipe_func.pipeline" in sys.modules:
-        del sys.modules["pipe_func.pipeline"]
-    return importlib.import_module("pipe_func.pipeline")
+    if "pipe_function.pipeline" in sys.modules:
+        del sys.modules["pipe_function.pipeline"]
+    return importlib.import_module("pipe_function.pipeline")
 
 
 def test_register_tool_should_store_metadata_and_annotations_when_parameter_is_pydantic_model() -> (
@@ -591,7 +591,7 @@ async def test_run_should_log_absorbed_failure_when_or_takes_the_fallback(
 
     # Act: the diagnostic survives on the log the way a failed command's stderr
     # survives in a shell, even though the status is absorbed.
-    with caplog.at_level(logging.WARNING, logger="pipe_func.pipeline"):
+    with caplog.at_level(logging.WARNING, logger="pipe_function.pipeline"):
         await p.run("boom || other")
 
     # Assert
@@ -635,7 +635,7 @@ async def test_run_should_log_discarded_failure_when_semicolon_left_side_fails(
     p, _ = _create_control_flow_pipeline()
 
     # Act
-    with caplog.at_level(logging.WARNING, logger="pipe_func.pipeline"):
+    with caplog.at_level(logging.WARNING, logger="pipe_function.pipeline"):
         await p.run("boom ; other")
 
     # Assert

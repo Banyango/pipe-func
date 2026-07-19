@@ -33,7 +33,7 @@ from dotenv import load_dotenv
 import anthropic
 from anthropic import beta_tool
 
-from pipe_func import Pipeline, Stream, register_stream_builtins
+from pipe_function import Pipeline, Stream, register_stream_builtins
 
 # --- The data + stages the pipeline exposes ---------------------------------
 

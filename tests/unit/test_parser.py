@@ -1,9 +1,9 @@
 import pytest
 
-from pipe_func.nodes import AndOr, Pipe, Sequence
-from pipe_func.parser import Parser
-from pipe_func.stages import Call, Literal
-from pipe_func.tokenizer import Tokenizer
+from pipe_function.nodes import AndOr, Pipe, Sequence
+from pipe_function.parser import Parser
+from pipe_function.stages import Call, Literal
+from pipe_function.tokenizer import Tokenizer
 
 
 def _create_parser() -> Parser:

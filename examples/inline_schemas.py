@@ -3,7 +3,7 @@ import json
 
 from pydantic import BaseModel
 
-from pipe_func import pipeline
+from pipe_function import pipeline
 from copilot import CopilotClient
 
 

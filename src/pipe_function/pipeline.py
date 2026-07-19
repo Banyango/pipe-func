@@ -1,7 +1,7 @@
 """Pipeline and tool decorator.
 
 This module provides a simple registry for "tools" (callable functions)
-and a `pipe_func` decorator (alias: `tool`) that registers decorated functions into the
+and a `pipe_function` decorator (alias: `tool`) that registers decorated functions into the
 module-level registry. The Pipeline class loads the registry at
 initialization and exposes registered tools via `get_tools()`.
 """

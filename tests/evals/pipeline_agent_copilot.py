@@ -42,7 +42,7 @@ from copilot.session_events import (
     ToolExecutionStartData,
 )
 
-from pipe_func import Stream
+from pipe_function import Stream
 
 from pipeline_stages import build_pipeline
 
