@@ -13,8 +13,8 @@ from typing import Any, AsyncIterator, Dict
 
 from pydantic import BaseModel, ConfigDict
 
-from .pipeline import Pipeline
-from .stream import Stream, T
+from pipe_function.pipeline import Pipeline
+from pipe_function.stream import Stream, T
 
 
 class PaginateOptions(BaseModel):

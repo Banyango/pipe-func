@@ -1,14 +1,14 @@
 """pipe-func: compose typed functions like Unix pipes, with streams."""
 
-from .stream import Stream
-from .pipeline import (
+from pipe_function.stream import Stream
+from pipe_function.pipeline import (
     Pipeline,
     pipe_func,
     register_tool,
     stream_source,
     stream_op,
 )
-from .operators import (
+from pipe_function.operators import (
     PaginateOptions,
     FilterOptions,
     paginate,

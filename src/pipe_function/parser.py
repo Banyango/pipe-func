@@ -25,9 +25,9 @@ types in ``stages``, so ``pipeline`` can import any of them without a cycle.
 
 from typing import List, Optional, Tuple
 
-from .nodes import AndOr, Node, Pipe, Sequence
-from .stages import Call, Literal, Stage, parse_call_segment, parse_object_literal
-from .tokenizer import Tokenizer
+from pipe_function.nodes import AndOperator, Node, OrOperator, Pipe, SequenceOperator
+from pipe_function.stages import Call, Literal, Stage, parse_call_segment, parse_object_literal
+from pipe_function.tokenizer import Tokenizer
 
 
 class Parser:
@@ -81,7 +81,7 @@ class Parser:
                 self._pos += 1
                 break
             nodes.append(self._parse_and_or())
-        return nodes[0] if len(nodes) == 1 else Sequence(nodes)
+        return nodes[0] if len(nodes) == 1 else SequenceOperator(nodes)
 
     def _parse_and_or(self) -> Node:
         node: Node = self._parse_pipe()
@@ -91,7 +91,8 @@ class Parser:
                 return node
             self._pos += 1
             # Left-associative: `a || b && c` is `(a || b) && c`.
-            node = AndOr(node, operator, self._parse_pipe())
+            right = self._parse_pipe()
+            node = AndOperator(node, right) if operator == "&&" else OrOperator(node, right)
 
     def _parse_pipe(self) -> Pipe:
         stages = [self._parse_stage()]

@@ -9,7 +9,7 @@ Depends only on ``stages``; nothing here imports the parser.
 from dataclasses import dataclass
 from typing import List, Union
 
-from .stages import Stage
+from pipe_function.stages import Stage
 
 
 @dataclass(frozen=True)
@@ -20,16 +20,23 @@ class Pipe:
 
 
 @dataclass(frozen=True)
-class AndOr:
-    """``a && b`` or ``a || b`` — branch on whether the left side raised."""
+class AndOperator:
+    """``a && b`` — run the right side only if the left side didn't raise."""
 
     left: "Node"
-    op: str
     right: "Node"
 
 
 @dataclass(frozen=True)
-class Sequence:
+class OrOperator:
+    """``a || b`` — run the right side only if the left side raised."""
+
+    left: "Node"
+    right: "Node"
+
+
+@dataclass(frozen=True)
+class SequenceOperator:
     """``a ; b`` — run each in order regardless of whether the previous raised.
 
     The left side's failure is discarded the way a shell overwrites ``$?``; only
@@ -39,4 +46,4 @@ class Sequence:
     nodes: List["Node"]
 
 
-Node = Union[Pipe, AndOr, Sequence]
+Node = Union[Pipe, AndOperator, OrOperator, SequenceOperator]

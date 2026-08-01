@@ -1,6 +1,6 @@
 import pytest
 
-from pipe_function.nodes import AndOr, Pipe, Sequence
+from pipe_function.nodes import AndOperator, OrOperator, Pipe, SequenceOperator
 from pipe_function.parser import Parser
 from pipe_function.stages import Call, Literal
 from pipe_function.tokenizer import Tokenizer
@@ -51,9 +51,8 @@ def test_parse_should_bind_pipe_tighter_than_and_when_both_are_present() -> None
     node = parser.parse(expression)
 
     # Assert: `(a | b) && (c | d)`, not `a | (b && c) | d`
-    assert node == AndOr(
+    assert node == AndOperator(
         Pipe([Call("a", None), Call("b", None)]),
-        "&&",
         Pipe([Call("c", None), Call("d", None)]),
     )
 
@@ -67,9 +66,9 @@ def test_parse_should_bind_and_tighter_than_semicolon_when_both_are_present() ->
     node = parser.parse(expression)
 
     # Assert: `(a && b) ; c`
-    assert node == Sequence(
+    assert node == SequenceOperator(
         [
-            AndOr(Pipe([Call("a", None)]), "&&", Pipe([Call("b", None)])),
+            AndOperator(Pipe([Call("a", None)]), Pipe([Call("b", None)])),
             Pipe([Call("c", None)]),
         ]
     )
@@ -84,9 +83,8 @@ def test_parse_should_associate_left_when_and_and_or_have_equal_precedence() -> 
     node = parser.parse(expression)
 
     # Assert: `(a || b) && c`
-    assert node == AndOr(
-        AndOr(Pipe([Call("a", None)]), "||", Pipe([Call("b", None)])),
-        "&&",
+    assert node == AndOperator(
+        OrOperator(Pipe([Call("a", None)]), Pipe([Call("b", None)])),
         Pipe([Call("c", None)]),
     )
 
@@ -100,7 +98,7 @@ def test_parse_should_flatten_nodes_when_expression_has_multiple_semicolons() ->
     node = parser.parse(expression)
 
     # Assert
-    assert node == Sequence(
+    assert node == SequenceOperator(
         [Pipe([Call("a", None)]), Pipe([Call("b", None)]), Pipe([Call("c", None)])]
     )
 

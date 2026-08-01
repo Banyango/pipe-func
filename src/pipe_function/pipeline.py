@@ -8,6 +8,7 @@ initialization and exposes registered tools via `get_tools()`.
 
 import inspect
 import logging
+from types import NoneType
 
 from typing import (
     Any,
@@ -22,11 +23,11 @@ from typing import (
 
 from pydantic import BaseModel
 
-from .nodes import AndOr, Node, Pipe, Sequence
-from .parser import Parser
-from .stages import Literal
-from .stream import Stream, is_stream_annotation, stream_element_type
-from .tokenizer import Tokenizer
+from pipe_function.nodes import AndOperator, Node, OrOperator, Pipe, SequenceOperator
+from pipe_function.parser import Parser
+from pipe_function.stages import Literal
+from pipe_function.stream import Stream, is_stream_annotation, stream_element_type
+from pipe_function.tokenizer import Tokenizer
 
 _TOOL_REGISTRY: Dict[str, Dict[str, Any]] = {}
 
@@ -75,7 +76,8 @@ def _extract_signature(
         ann = hints.get(param_name, None)
         is_stream = index == 0 and is_stream_annotation(ann)
         is_model = isinstance(ann, type) and issubclass(ann, BaseModel)
-        if not (is_stream or is_model):
+        is_none = ann is NoneType
+        if not (is_stream or is_model or is_none):
             raise ValueError(
                 f"Tool '{tool_name}' parameter '{param_name}' must be annotated with a "
                 f"pydantic BaseModel subclass or a Stream[...] of one"
@@ -434,9 +436,11 @@ class Pipeline:
         """Evaluate one AST node."""
         if isinstance(node, Pipe):
             return await self._eval_pipe(node)
-        if isinstance(node, AndOr):
-            return await self._eval_and_or(node)
-        if isinstance(node, Sequence):
+        if isinstance(node, AndOperator):
+            return await self._eval_and(node)
+        if isinstance(node, OrOperator):
+            return await self._eval_or(node)
+        if isinstance(node, SequenceOperator):
             return await self._eval_seq(node)
         raise TypeError(f"Unknown pipe expression node: {node!r}")
 
@@ -468,20 +472,20 @@ class Pipeline:
 
         return result
 
-    async def _eval_and_or(self, node: AndOr) -> Any:
-        """Run `a && b` / `a || b`, branching on whether the left side raised."""
+    async def _eval_and(self, node: AndOperator) -> Any:
+        """Run `a && b`: `b` only runs if `a` didn't raise; `a`'s failure propagates."""
+        await self._eval(node.left)
+        return await self._eval(node.right)
+
+    async def _eval_or(self, node: OrOperator) -> Any:
+        """Run `a || b`: `b` only runs as a fallback if `a` raised."""
         try:
-            left = await self._eval(node.left)
+            return await self._eval(node.left)
         except Exception as exc:
-            if node.op == "&&":
-                # `false && b` still exits non-zero: the guard doesn't swallow.
-                raise
             logger.warning("pipe failed, taking '||' fallback: %s", exc)
             return await self._eval(node.right)
 
-        return await self._eval(node.right) if node.op == "&&" else left
-
-    async def _eval_seq(self, node: Sequence) -> Any:
+    async def _eval_seq(self, node: SequenceOperator) -> Any:
         """Run `a ; b`, returning a list of every pipe's result.
 
         Unlike `&&`/`||`, `;` runs each pipe independently and surfaces them

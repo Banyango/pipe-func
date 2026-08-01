@@ -26,6 +26,7 @@
 
 ```
 {a:1, b:2} | add | format {type:desc}
+readfile {name:test.txt} && readfile {name:other.txt} | merge | format
 ```
 
 Every value that flows between stages is a validated [Pydantic](https://docs.pydantic.dev/) model, so each step gets exactly the typed input it declared — no dict-shuffling, no guesswork.
