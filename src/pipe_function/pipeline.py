@@ -1,11 +1,3 @@
-"""Pipeline and tool decorator.
-
-This module provides a simple registry for "tools" (callable functions)
-and a `pipe_function` decorator (alias: `tool`) that registers decorated functions into the
-module-level registry. The Pipeline class loads the registry at
-initialization and exposes registered tools via `get_tools()`.
-"""
-
 import inspect
 import logging
 from types import NoneType
@@ -433,7 +425,11 @@ class Pipeline:
         return value
 
     async def _eval(self, node: Node) -> Any:
-        """Evaluate one AST node."""
+        """Evaluate one AST node.
+
+        Args:
+            node (Node): The AST node to evaluate.
+        """
         if isinstance(node, Pipe):
             return await self._eval_pipe(node)
         if isinstance(node, AndOperator):
@@ -447,8 +443,8 @@ class Pipeline:
     async def _eval_pipe(self, node: Pipe) -> Any:
         """Run a `|` chain, threading each stage's output into the next.
 
-        The chain fails as a unit: a raising stage leaves no model to hand
-        downstream, so there is no shell-style "run the rest on short stdin".
+        Args:
+            node (Pipe): The pipe to run the pipe for.
         """
         stages = node.stages
         current_data: Optional[Dict[str, Any]] = None
@@ -473,26 +469,34 @@ class Pipeline:
         return result
 
     async def _eval_and(self, node: AndOperator) -> Any:
-        """Run `a && b`: `b` only runs if `a` didn't raise; `a`'s failure propagates."""
+        """Run `a && b`: `b` only runs if `a` didn't raise; `a`'s failure propagates.
+
+        Args:
+            node (AndOperator): The pipe to run the pipe for.
+        """
         await self._eval(node.left)
         return await self._eval(node.right)
 
     async def _eval_or(self, node: OrOperator) -> Any:
-        """Run `a || b`: `b` only runs as a fallback if `a` raised."""
+        """Run `a || b`: `b` only runs as a fallback if `a` raised.
+
+        Args:
+            node (OrOperator): The pipe to run the pipe for.
+        """
         try:
             return await self._eval(node.left)
         except Exception as exc:
             logger.warning("pipe failed, taking '||' fallback: %s", exc)
             return await self._eval(node.right)
 
-    async def _eval_seq(self, node: SequenceOperator) -> Any:
+    async def _eval_seq(self, node: SequenceOperator) -> List[Any]:
         """Run `a ; b`, returning a list of every pipe's result.
 
-        Unlike `&&`/`||`, `;` runs each pipe independently and surfaces them
-        all: the return value is a list with one entry per pipe, in order. A
-        pipe that raises contributes its exception in place of a value (still
-        logged) rather than aborting the sequence, so a caller can inspect both
-        the successes and the failures.
+        Args:
+              node (SequenceOperator): The pipe to run the pipe for.
+
+        Returns:
+            List[Any]: A list of the results of each pipe in the sequence.
         """
         results: List[Any] = []
         for item in node.nodes:

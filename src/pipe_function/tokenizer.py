@@ -1,11 +1,3 @@
-"""Tokenizer for pipe expressions.
-
-Splits a pipe string into the alternating ``segment``/``op`` token stream the
-parser consumes. Injected into the parser so it can be tested on its own.
-
-This module has no internal dependencies.
-"""
-
 from typing import List, Optional, Tuple
 
 # Longest-first: '||' must be matched before '|', '&&' before a bare '&'.

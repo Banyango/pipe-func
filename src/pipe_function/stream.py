@@ -1,14 +1,3 @@
-"""Lazy typed streams for pipe-func.
-
-A :class:`Stream` wraps an iterator of pydantic models and carries the concrete
-element type alongside the data. Stages written generically over a ``TypeVar``
-(``Stream[T] -> Stream[T]``) therefore stay type-aware at runtime: the element
-type rides on the value, not just the annotation.
-
-This module deliberately has no internal dependencies so that both
-``pipeline`` and ``operators`` can import from it without a cycle.
-"""
-
 from typing import (
     Any,
     AsyncIterable,

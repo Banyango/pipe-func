@@ -1,11 +1,3 @@
-"""Stage types and the literal parsing that builds them.
-
-A stage is one step in a pipe: either an object literal supplying initial data,
-or a named call. The helpers here turn segment text into those types.
-
-This module has no internal dependencies.
-"""
-
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple, Union
 

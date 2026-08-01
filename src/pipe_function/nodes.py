@@ -1,11 +1,3 @@
-"""AST node types for pipe expressions.
-
-The nodes the parser builds, mirroring a shell's precedence: ``|`` binds
-tightest, then ``&&``/``||``, then ``;`` loosest.
-
-Depends only on ``stages``; nothing here imports the parser.
-"""
-
 from dataclasses import dataclass
 from typing import List, Union
 

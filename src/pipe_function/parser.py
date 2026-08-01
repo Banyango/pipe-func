@@ -1,28 +1,3 @@
-"""Parser for pipe expressions.
-
-Turns a pipe string into an AST. The grammar mirrors a Unix shell's, with the
-same precedence: ``|`` binds tightest, then ``&&``/``||`` (equal precedence,
-left-associative), then ``;`` loosest.
-
-    sequence := and_or ( ';' and_or )*
-    and_or   := pipe ( ('&&' | '||') pipe )*
-    pipe     := stage ( '|' stage )*
-    stage    := object_literal | name [ object_literal ]
-
-Two places where the shell analogy deliberately stops:
-
-* A ``|`` chain fails as a unit. In a shell, ``a | b | c`` still runs ``c`` when
-  ``b`` fails — ``c`` just reads short stdin. Here a failed stage produces no
-  model to hand downstream, so the chain can't continue. Pipes are implicitly
-  ``pipefail`` and there is no option to make them otherwise.
-* There is no ``&``. Backgrounding needs a thread pool and stages are plain sync
-  functions over a module-global registry, so it's rejected with a clear error
-  rather than parsed into a node nothing can execute.
-
-Tokenizing lives in ``tokenizer``, the node types in ``nodes``, and the stage
-types in ``stages``, so ``pipeline`` can import any of them without a cycle.
-"""
-
 from typing import List, Optional, Tuple
 
 from pipe_function.nodes import AndOperator, Node, OrOperator, Pipe, SequenceOperator

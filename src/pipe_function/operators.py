@@ -1,14 +1,3 @@
-"""Built-in generic stream operators.
-
-These operate on any ``Stream`` regardless of element type — they are written
-over the ``TypeVar`` ``T`` and read the concrete element type from the incoming
-stream at runtime (``data.element_type``), which keeps them type-aware.
-
-They are not auto-registered (importing this module has no side effects on the
-global registry). Call :func:`register_stream_builtins` to add them to a
-pipeline.
-"""
-
 from typing import Any, AsyncIterator, Dict
 
 from pydantic import BaseModel, ConfigDict
